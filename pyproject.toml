@@ -1,0 +1,40 @@
+[project]
+name = "odoo-mcp-readonly"
+version = "0.1.0"
+description = "Read-only MCP server that lets AI assistants query an Odoo instance through a model/field allowlist."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Jesús Martínez Marín" }]
+requires-python = ">=3.12"
+keywords = ["mcp", "odoo", "model-context-protocol", "erp", "read-only"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "mcp==2.3.0",
+    "pyjwt[crypto]==2.15.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+]
+
+[project.scripts]
+odoo-mcp-readonly = "odoo_mcp_readonly.server:main"
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/odoo_mcp_readonly"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+asyncio_mode = "strict"

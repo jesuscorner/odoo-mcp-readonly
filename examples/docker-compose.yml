@@ -1,0 +1,30 @@
+# Throwaway Odoo for trying odoo-mcp-readonly locally. Not for production.
+# Usage: docker compose -f examples/docker-compose.yml up
+# Then open http://localhost:8069, create a database with demo data,
+# and create an API key for the user the MCP server will use.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:-change-me}
+    volumes:
+      - odoo-db:/var/lib/postgresql/data
+
+  odoo:
+    image: odoo:18.0
+    depends_on:
+      - db
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: ${DEMO_DB_PASSWORD:-change-me}
+    ports:
+      - "127.0.0.1:8069:8069"
+    volumes:
+      - odoo-data:/var/lib/odoo
+
+volumes:
+  odoo-db:
+  odoo-data:
