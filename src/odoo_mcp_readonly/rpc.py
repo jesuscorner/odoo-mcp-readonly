@@ -8,12 +8,15 @@ client exposes no generic "call" method.
 from __future__ import annotations
 
 import ipaddress
+import logging
 import ssl
 import urllib.request
 import xmlrpc.client
 from urllib.parse import urlsplit
 
-from .errors import ReadOnlyViolation, UpstreamError
+from .errors import InvalidArgument, ReadOnlyViolation, UpstreamError
+
+logger = logging.getLogger(__name__)
 
 READ_METHODS = frozenset({"search_read", "read"})
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -81,7 +84,12 @@ class OdooReadClient:
 
     # -- transport ---------------------------------------------------------
     def _rpc(self, endpoint: str, method: str, args: list):
-        body = xmlrpc.client.dumps(tuple(args), methodname=method, allow_none=True).encode()
+        try:
+            body = xmlrpc.client.dumps(tuple(args), methodname=method, allow_none=True).encode()
+        except (OverflowError, TypeError, ValueError) as error:
+            # e.g. integers beyond 32 bits; nothing has been sent.
+            logger.warning("Odoo request not encodable: %s", type(error).__name__)
+            raise InvalidArgument("a value cannot be sent to Odoo (integers must fit in 32 bits)") from None
         request = urllib.request.Request(
             f"{self.url}/xmlrpc/2/{endpoint}", body, {"Content-Type": "text/xml"}
         )
@@ -94,8 +102,18 @@ class OdooReadClient:
             if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
                 raise OdooError("XML declarations refused")
             return xmlrpc.client.loads(raw)[0][0]
-        except Exception:
-            # Never forward upstream tracebacks, record content or credentials.
+        except OdooError as error:
+            # Our own bounded messages (size limit, redirect, XML declarations).
+            logger.warning("Odoo request refused: %s", error.message)
+            raise
+        except xmlrpc.client.Fault as fault:
+            # Odoo-side errors (access rights, invalid domain...). The fault text can
+            # carry tracebacks and record content: log the category only.
+            logger.warning("Odoo returned a fault: %s", type(fault).__name__)
+            raise OdooError("Odoo rejected the request; see server logs") from None
+        except Exception as error:
+            # Never forward or log upstream tracebacks, record content or credentials.
+            logger.warning("Odoo request failed: %s", type(error).__name__)
             raise OdooError("Odoo request failed; see server logs") from None
 
     # -- identity ----------------------------------------------------------

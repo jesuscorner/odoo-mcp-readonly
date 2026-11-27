@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .errors import InvalidArgument, NotFound
-from .policy import Policy
+from .policy import MAX_INT, Policy
 
 PARTNER = "res.partner"
 LEAD = "crm.lead"
@@ -42,8 +42,8 @@ PAYMENT_STATES = frozenset({"not_paid", "in_payment", "paid", "partial", "revers
 
 
 def record_id(value: Any, name: str = "id") -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise InvalidArgument(f"{name} must be a positive integer")
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= MAX_INT:
+        raise InvalidArgument(f"{name} must be a positive 32-bit integer")
     return value
 
 
@@ -171,6 +171,8 @@ class ReadService:
     def allowed_models(self) -> dict:
         return {
             "models": self.policy.models(),
+            # Filter these only with '=', '!=', 'in', 'not in' and record ids.
+            "relational_fields": self.policy.relational_fields(),
             "default_limit": self.policy.default_limit,
             "max_limit": self.policy.max_limit,
             "max_offset": self.policy.max_offset,

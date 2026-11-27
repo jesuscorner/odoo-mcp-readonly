@@ -1,8 +1,10 @@
 import io
+import logging
 import xmlrpc.client
 
 import pytest
 
+from odoo_mcp_readonly.errors import InvalidArgument
 from odoo_mcp_readonly.rpc import OdooError, OdooReadClient
 
 
@@ -94,3 +96,62 @@ def test_valid_response_is_parsed():
 
     c.opener = Opener()
     assert c._rpc("object", "execute_kw", []) == [{"id": 42}]
+
+
+class FailingOpener:
+    def __init__(self, error=None, body=None):
+        self.error, self.body, self.calls = error, body, 0
+
+    def open(self, request, timeout):
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return Response(self.body)
+
+
+@pytest.mark.parametrize("value", [2**31, -(2**40), 10**30])
+def test_unencodable_integers_are_invalid_argument_before_network(value):
+    c = client()
+    c.opener = FailingOpener(body=b"")
+    with pytest.raises(InvalidArgument):
+        c._rpc("object", "execute_kw", ["db", 7, "private-test-key", "res.partner", "read", [[value]], {}])
+    assert c.opener.calls == 0
+
+
+def test_specific_odoo_errors_keep_their_message(caplog):
+    c = client()
+    c.opener = FailingOpener(body=b"x" * (2 * 1024 * 1024 + 1))
+    with caplog.at_level(logging.WARNING, logger="odoo_mcp_readonly.rpc"):
+        with pytest.raises(OdooError, match="size limit"):
+            c._rpc("object", "execute_kw", [])
+    assert "size limit" in caplog.text
+
+
+def test_redirects_keep_their_message():
+    c = client()
+    c.opener = FailingOpener(error=OdooError("Odoo redirect refused"))
+    with pytest.raises(OdooError, match="redirect refused"):
+        c._rpc("object", "execute_kw", [])
+
+
+def test_fault_is_mapped_and_logged_without_upstream_text(caplog):
+    c = client()
+    fault = xmlrpc.client.dumps(xmlrpc.client.Fault(2, "Traceback ... secret-record-content"),
+                                methodresponse=True).encode()
+    c.opener = FailingOpener(body=fault)
+    with caplog.at_level(logging.WARNING, logger="odoo_mcp_readonly.rpc"):
+        with pytest.raises(OdooError, match="rejected") as error:
+            c._rpc("object", "execute_kw", [])
+    assert "secret-record-content" not in str(error.value)
+    assert "Fault" in caplog.text
+    assert "secret-record-content" not in caplog.text and "private-test-key" not in caplog.text
+
+
+def test_unexpected_failures_log_only_the_exception_type(caplog):
+    c = client()
+    c.opener = FailingOpener(error=ConnectionResetError("peer said private-test-key"))
+    with caplog.at_level(logging.WARNING, logger="odoo_mcp_readonly.rpc"):
+        with pytest.raises(OdooError, match="see server logs"):
+            c._rpc("object", "execute_kw", [])
+    assert "ConnectionResetError" in caplog.text
+    assert "private-test-key" not in caplog.text

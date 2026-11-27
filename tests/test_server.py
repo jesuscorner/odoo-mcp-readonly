@@ -132,3 +132,16 @@ def test_local_unauthenticated_http_only_accepts_loopback_hosts(local_server):
         assert response.status_code == 200
         assert response.json()["result"]["serverInfo"]["name"] == "odoo-readonly"
         assert client.post("/mcp", json=body, headers={**headers, "Host": "odoo-mcp.example.com"}).status_code == 421
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool,args", [
+    ("get_partner", {"partner_id": 2**40}),
+    ("search_read", {"model": "res.partner", "domain": [["id", "=", 2**40]]}),
+    ("search_read", {"model": "res.partner", "domain": [["name", ["ilike"], "x"]]}),
+    ("search_read", {"model": "res.partner", "domain": [["parent_id", "ilike", "acme"]]}),
+])
+async def test_bad_arguments_are_invalid_argument_not_crashes(local_server, tool, args):
+    with pytest.raises(ToolError, match=r"\[invalid_argument\]") as error:
+        await local_server.call_tool(tool, args)
+    assert not isinstance(error.value, UnexpectedToolError)

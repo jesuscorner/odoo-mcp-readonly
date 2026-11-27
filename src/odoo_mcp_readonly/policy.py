@@ -8,6 +8,7 @@ any request leaves the process.
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -44,43 +45,78 @@ TERM_OPERATORS = frozenset({
     "like", "not like", "ilike", "not ilike", "=like", "=ilike",
 })
 
+# Relational fields only accept record ids in domains. Any text or other operator
+# makes Odoo run name_search on the related model, which may match fields outside
+# the allowlist (res.partner's searches email, ref and VAT) and leak yes/no
+# answers about them.
+RELATIONAL_TYPES = frozenset({"many2one", "one2many", "many2many"})
+RELATIONAL_OPERATORS = frozenset({"=", "!=", "in", "not in"})
+FIELD_TYPES = RELATIONAL_TYPES | frozenset({
+    "boolean", "integer", "float", "monetary", "char", "text", "html", "date", "datetime",
+    "selection", "binary", "image", "json", "properties", "properties_definition",
+    "reference", "many2one_reference",
+})
+# Fields Odoo resolves in domains through _rec_names_search / name_search, which
+# may cover fields outside the allowlist. They can be read but not filtered on.
+NAME_SEARCH_FIELDS = frozenset({"display_name"})
+
+# XML-RPC integers are 32-bit signed; larger values cannot even be encoded.
+MAX_INT = 2**31 - 1
+MIN_INT = -(2**31)
+
 MAX_DOMAIN_TERMS = 30
 MAX_LIST_VALUES = 200
 MAX_TEXT_VALUE = 500
 MAX_ORDER_KEYS = 3
 
-DEFAULT_ALLOWLIST: dict[str, list[str]] = {
-    "res.partner": [
-        "name", "display_name", "is_company", "parent_id", "commercial_partner_id",
-        "email", "phone", "website", "street", "city", "zip", "state_id", "country_id",
-        "vat", "customer_rank", "supplier_rank", "category_id", "active", "company_id",
-    ],
-    "crm.lead": [
-        "name", "type", "partner_id", "contact_name", "partner_name", "email_from",
-        "stage_id", "user_id", "team_id", "expected_revenue", "probability",
-        "date_deadline", "priority", "tag_ids", "active", "create_date", "company_id",
-    ],
-    "project.project": [
-        "name", "partner_id", "user_id", "date_start", "date", "last_update_status",
-        "tag_ids", "active", "company_id",
-    ],
-    "project.task": [
-        "name", "project_id", "stage_id", "user_ids", "partner_id", "date_deadline",
-        "priority", "tag_ids", "active", "create_date", "company_id",
-    ],
-    "product.template": [
-        "name", "default_code", "type", "categ_id", "list_price", "uom_id",
-        "sale_ok", "purchase_ok", "active", "company_id",
-    ],
-    "account.move": [
-        "name", "move_type", "partner_id", "invoice_date", "invoice_date_due", "state",
-        "payment_state", "currency_id", "amount_untaxed", "amount_tax", "amount_total",
-        "amount_residual", "invoice_origin", "ref", "company_id",
-    ],
-    "account.move.line": [
-        "move_id", "display_type", "name", "product_id", "quantity", "price_unit",
-        "discount", "price_subtotal", "price_total", "currency_id",
-    ],
+# field -> Odoo field type. Types matter for relational fields (see above).
+DEFAULT_ALLOWLIST: dict[str, dict[str, str]] = {
+    "res.partner": {
+        "name": "char", "display_name": "char", "is_company": "boolean",
+        "parent_id": "many2one", "commercial_partner_id": "many2one",
+        "email": "char", "phone": "char", "website": "char", "street": "char",
+        "city": "char", "zip": "char", "state_id": "many2one", "country_id": "many2one",
+        "vat": "char", "customer_rank": "integer", "supplier_rank": "integer",
+        "category_id": "many2many", "active": "boolean", "company_id": "many2one",
+    },
+    "crm.lead": {
+        "name": "char", "type": "selection", "partner_id": "many2one", "contact_name": "char",
+        "partner_name": "char", "email_from": "char", "stage_id": "many2one",
+        "user_id": "many2one", "team_id": "many2one", "expected_revenue": "monetary",
+        "probability": "float", "date_deadline": "date", "priority": "selection",
+        "tag_ids": "many2many", "active": "boolean", "create_date": "datetime",
+        "company_id": "many2one",
+    },
+    "project.project": {
+        "name": "char", "partner_id": "many2one", "user_id": "many2one", "date_start": "date",
+        "date": "date", "last_update_status": "selection", "tag_ids": "many2many",
+        "active": "boolean", "company_id": "many2one",
+    },
+    "project.task": {
+        "name": "char", "project_id": "many2one", "stage_id": "many2one",
+        "user_ids": "many2many", "partner_id": "many2one", "date_deadline": "datetime",
+        "priority": "selection", "tag_ids": "many2many", "active": "boolean",
+        "create_date": "datetime", "company_id": "many2one",
+    },
+    "product.template": {
+        "name": "char", "default_code": "char", "type": "selection", "categ_id": "many2one",
+        "list_price": "float", "uom_id": "many2one", "sale_ok": "boolean",
+        "purchase_ok": "boolean", "active": "boolean", "company_id": "many2one",
+    },
+    "account.move": {
+        "name": "char", "move_type": "selection", "partner_id": "many2one",
+        "invoice_date": "date", "invoice_date_due": "date", "state": "selection",
+        "payment_state": "selection", "currency_id": "many2one",
+        "amount_untaxed": "monetary", "amount_tax": "monetary", "amount_total": "monetary",
+        "amount_residual": "monetary", "invoice_origin": "char", "ref": "char",
+        "company_id": "many2one",
+    },
+    "account.move.line": {
+        "move_id": "many2one", "display_type": "selection", "name": "char",
+        "product_id": "many2one", "quantity": "float", "price_unit": "float",
+        "discount": "float", "price_subtotal": "monetary", "price_total": "monetary",
+        "currency_id": "many2one",
+    },
 }
 
 
@@ -96,10 +132,15 @@ def _check_field_name(field: Any) -> str:
     return field
 
 
+def _is_relational_name(field: str) -> bool:
+    """Conservative default for untyped allowlists: Odoo names relational fields *_id / *_ids."""
+    return field.endswith(("_id", "_ids"))
+
+
 class Policy:
     def __init__(
         self,
-        allowlist: dict[str, list[str]] | None = None,
+        allowlist: dict[str, list[str] | dict[str, str]] | None = None,
         *,
         default_limit: int = 20,
         max_limit: int = 100,
@@ -113,6 +154,7 @@ class Policy:
         self.max_limit = max_limit
         self.max_offset = max_offset
         self._allow: dict[str, frozenset[str]] = {}
+        self._relational: dict[str, frozenset[str]] = {}
         source = DEFAULT_ALLOWLIST if allowlist is None else allowlist
         if not isinstance(source, dict) or not source:
             raise ValueError("The allowlist must be a non-empty mapping of model -> fields")
@@ -126,14 +168,27 @@ class Policy:
             model = _check_model_name(model)
             if model in DENIED_MODELS:
                 raise ValueError(f"Model {model} can never be exposed")
-            if not isinstance(fields, list) or not fields:
-                raise ValueError(f"Model {model} needs a non-empty field list")
-            checked = {_check_field_name(f) for f in fields}
+            if isinstance(fields, list) and fields:
+                # Untyped: treat *_id / *_ids as relational.
+                checked = {_check_field_name(f) for f in fields}
+                relational = {f for f in checked if _is_relational_name(f)}
+            elif isinstance(fields, dict) and fields:
+                # Typed: {"field": "odoo_type"}; the declared type wins.
+                checked = {_check_field_name(f) for f in fields}
+                for name, kind in fields.items():
+                    if not isinstance(kind, str) or kind not in FIELD_TYPES:
+                        raise ValueError(f"Field {model}.{name} has unknown type {kind!r}"[:200])
+                relational = {f for f, kind in fields.items() if kind in RELATIONAL_TYPES}
+            else:
+                raise ValueError(f"Model {model} needs a non-empty field list or field -> type mapping")
             denied = checked & DENIED_FIELDS
             if denied:
                 raise ValueError(f"Fields {sorted(denied)} can never be exposed")
+            if "id" in relational:
+                raise ValueError(f"Field {model}.id is the record id, not a relational field")
             checked.add("id")
             self._allow[model] = frozenset(checked)
+            self._relational[model] = frozenset(relational)
 
     @classmethod
     def from_file(cls, path: str | Path, **limits: int) -> "Policy":
@@ -143,6 +198,10 @@ class Policy:
     # -- models and fields -------------------------------------------------
     def models(self) -> dict[str, list[str]]:
         return {model: sorted(fields) for model, fields in sorted(self._allow.items())}
+
+    def relational_fields(self) -> dict[str, list[str]]:
+        """Fields that only accept record ids in domains, per model."""
+        return {model: sorted(fields) for model, fields in sorted(self._relational.items()) if fields}
 
     def is_allowed(self, model: str) -> bool:
         return model in self._allow
@@ -184,6 +243,7 @@ class Policy:
             return []
         if not isinstance(domain, list) or len(domain) > MAX_DOMAIN_TERMS:
             raise InvalidArgument(f"domain must be a list of at most {MAX_DOMAIN_TERMS} items")
+        relational = self._relational[model]
         result: list = []
         for item in domain:
             if isinstance(item, str):
@@ -197,14 +257,49 @@ class Policy:
             _check_field_name(field)  # rejects dotted paths such as partner_id.email
             if field not in allowed:
                 raise NotAllowed(f"field {field} is not allowlisted for {model}")
-            if operator not in TERM_OPERATORS:
+            if field in NAME_SEARCH_FIELDS:
+                raise NotAllowed(f"cannot filter on {field}; filter on name or another allowlisted field")
+            if not isinstance(operator, str) or operator not in TERM_OPERATORS:
                 raise InvalidArgument(f"operator {operator!r} is not supported"[:120])
-            result.append([field, operator, self._value(value)])
+            if field in relational:
+                result.append([field, operator, self._relational_value(field, operator, value)])
+            else:
+                result.append([field, operator, self._value(value)])
         return result
 
     @staticmethod
+    def _record_id(value: Any) -> bool:
+        return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= MAX_INT
+
+    def _relational_value(self, field: str, operator: str, value: Any) -> Any:
+        """Relational fields: ``=``/``!=`` an id or false, ``in``/``not in`` a list of ids."""
+        hint = (f"{field} is relational: use '=', '!=', 'in' or 'not in' with record ids "
+                "(or '='/'!=' false); text matching on related records is not allowed")
+        if operator not in RELATIONAL_OPERATORS:
+            raise InvalidArgument(hint)
+        if operator in ("in", "not in"):
+            if not isinstance(value, (list, tuple)) or len(value) > MAX_LIST_VALUES:
+                raise InvalidArgument(hint)
+            if not all(self._record_id(v) for v in value):
+                raise InvalidArgument(hint)
+            return list(value)
+        if value is False or value is None:
+            return False
+        if not self._record_id(value):
+            raise InvalidArgument(hint)
+        return value
+
+    @staticmethod
     def _scalar(value: Any) -> Any:
-        if value is None or isinstance(value, (bool, int, float)):
+        if value is None or isinstance(value, bool):
+            return value
+        if isinstance(value, int):
+            if not MIN_INT <= value <= MAX_INT:
+                raise InvalidArgument("domain integers must fit in 32 bits")
+            return value
+        if isinstance(value, float):
+            if not math.isfinite(value):
+                raise InvalidArgument("domain numbers must be finite")
             return value
         if isinstance(value, str):
             if len(value) > MAX_TEXT_VALUE:
@@ -251,5 +346,8 @@ class Policy:
             field = _check_field_name(bits[0])
             if field not in allowed:
                 raise NotAllowed(f"cannot order by non-allowlisted field {field}")
+            if field in self._relational[model]:
+                # Odoo would sort by the related model's own _order fields.
+                raise NotAllowed(f"cannot order by relational field {field}")
             clean.append(field + (" " + bits[1].lower() if len(bits) == 2 else ""))
         return ", ".join(clean)

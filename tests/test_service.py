@@ -79,7 +79,7 @@ def test_not_found():
         svc.get_partner(99)
 
 
-@pytest.mark.parametrize("bad_id", [0, -1, True, "12", None])
+@pytest.mark.parametrize("bad_id", [0, -1, True, "12", None, 2**31, 10**30])
 def test_invalid_ids_make_no_request(service, bad_id):
     with pytest.raises(InvalidArgument):
         service.get_partner(bad_id)
@@ -101,3 +101,19 @@ def test_generic_search_read_is_strict(service):
 def test_query_length_bounded(service):
     with pytest.raises(InvalidArgument):
         service.search_projects("x" * 201)
+
+
+def test_allowed_models_reports_relational_fields(service):
+    result = service.allowed_models()
+    assert "partner_id" in result["relational_fields"]["crm.lead"]
+    assert set(result["relational_fields"]) <= set(result["models"])
+
+
+def test_curated_text_search_never_filters_relational_fields(service):
+    service.search_leads("acme")
+    service.search_invoices("INV")
+    relational = service.policy.relational_fields()
+    for _, model, domain, *_ in service.client.calls:
+        for term in domain:
+            if isinstance(term, (list, tuple)) and term[0] in relational.get(model, []):
+                assert term[1] in ("=", "!=", "in", "not in")

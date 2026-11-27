@@ -1,145 +1,91 @@
 # odoo-mcp-readonly
 
-An [MCP](https://modelcontextprotocol.io) server that lets AI assistants such as
-Claude or ChatGPT query an Odoo instance **read-only**: contacts, CRM leads and
-opportunities, projects and tasks, products and invoices, plus a generic
-`search_read` limited to an allowlist of models and fields that you control.
+A read-only [Model Context Protocol](https://modelcontextprotocol.io) server for
+Odoo. It lets an AI assistant such as Claude look up contacts, CRM leads,
+projects, tasks, products and invoices, and run a generic `search_read`, all
+limited to an allowlist of models and fields that you control. It has no code
+path that creates, modifies or deletes Odoo records.
 
-Extracted from an MCP server used in production at Dynaptia. This public version
-keeps only the read path: it has no tool, method or code path that creates,
-modifies or deletes Odoo records.
+Extracted from an MCP server used in production at Dynaptia.
 
-- Python 3.12, official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (`mcp==2.3.0`)
-- Talks to Odoo through its XML-RPC external API (`/xmlrpc/2/common`, `/xmlrpc/2/object`)
-- Transports: **stdio** (local) and **streamable HTTP** (remote, OAuth 2.1 protected)
+## Features
 
-## Tools
+- **Twelve read tools**: eleven curated lookups plus a generic `search_read`
+  bound to the allowlist. Every tool is annotated `readOnlyHint: true`.
+- **Model and field allowlist** in a small JSON file, with field types so that
+  relational fields can be filtered by record id only.
+- **Two transports**: stdio for local clients, and streamable HTTP protected as an
+  OAuth 2.1 resource server for remote clients.
+- **Bounded everything**: page sizes, offsets, domain size, text length, response
+  size and request timeouts.
+- **Typed errors** the model can act on: `[invalid_argument]`, `[not_allowed]`,
+  `[read_only]`, `[not_found]`, `[upstream_error]`.
+- Python 3.12, the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
+  (`mcp==2.3.0`) and Odoo's XML-RPC external API. Nothing to install in Odoo.
 
-| Tool | Odoo model | What it does |
-| --- | --- | --- |
-| `list_allowed_models` | – | Models and fields this server may read, plus pagination limits |
-| `search_partners` | `res.partner` | Search contacts/companies by name, email or VAT; optional `is_company` filter |
-| `get_partner` | `res.partner` | Read one contact or company by ID |
-| `search_leads` | `crm.lead` | Search leads and opportunities; `lead_type` = `any` \| `lead` \| `opportunity` |
-| `get_lead` | `crm.lead` | Read one lead or opportunity by ID |
-| `search_projects` | `project.project` | Search projects by name |
-| `get_project` | `project.project`, `project.task` | One project plus the first page of its tasks |
-| `search_tasks` | `project.task` | Search tasks by name, optionally inside one project |
-| `search_products` | `product.template` | Search products by name or internal reference |
-| `search_invoices` | `account.move` | Search invoices/credit notes; `move_type` = `customer` \| `vendor` \| `any`, optional `state` and `payment_state` |
-| `get_invoice` | `account.move`, `account.move.line` | One invoice plus the first page of its lines |
-| `search_read` | any allowlisted model | Generic search with an Odoo domain, field list, `limit`, `offset` and `order`, all checked against the allowlist |
+## Security model
 
-Every tool is annotated `readOnlyHint: true`, `destructiveHint: false`.
-List tools return a page:
+- **Read-only by construction.** The Odoo client has a single path to
+  `/xmlrpc/2/object` and refuses any method other than `search_read` and `read`
+  before doing network I/O. There is no generic "call method" tool. Tests drive
+  every tool and assert that only read methods reach the transport, and a static
+  check fails if a write method name appears in the package source.
+- **Odoo's own rights still apply.** Run the server as a dedicated Odoo user with
+  read-only access rights. Odoo ACLs and record rules apply on top of this
+  server's checks.
+- **Allowlist.** Only allowlisted models and fields can be read, filtered on or
+  used in `order`. Dotted paths such as `partner_id.email` are rejected. Some
+  models (`ir.config_parameter`, `res.users.apikeys`, mail and payment provider
+  settings…) and fields (`password`, `api_key`, `totp_secret`…) can never be
+  allowlisted.
+- **No searching through related records.** On a relational field (`many2one`,
+  `one2many`, `many2many`), Odoo resolves a text value or a `like`/`ilike`
+  operator with a name search on the related model. On `res.partner` that search
+  also matches email, reference and VAT, so it would answer yes/no questions
+  about fields outside the allowlist. The server therefore accepts only `=`,
+  `!=`, `in` and `not in` with record ids (or `=`/`!=` `false`) on relational
+  fields, refuses to order by them, and refuses domains on `display_name`, which
+  Odoo resolves the same way. Reading a many2one still returns the related
+  record's id and display name.
+- **Bounded inputs.** Domains are limited to 30 terms with a fixed operator set
+  and scalar values (32-bit integers, finite numbers, text up to 500 characters,
+  lists up to 200 items). Text queries are limited to 200 characters; `limit`,
+  `offset` and `order` are validated.
+- **Bounded outputs.** Odoo responses over 2 MiB, redirects, and XML with DOCTYPE
+  or ENTITY declarations are refused. The request context (company, language,
+  time zone) is set by the server; callers cannot inject context keys.
+- **Authentication.** stdio inherits the trust of the local user who starts it.
+  Remote HTTP requires OAuth with issuer, audience, signature, expiry, scope and
+  subject checks, plus Host/Origin validation against DNS rebinding.
+- **Secrets and logs.** The API key is read from a private file or the
+  environment and is never logged or echoed. Unexpected upstream failures are
+  logged by exception type only; tracebacks and record content reach neither the
+  client nor the logs. Record text returned by Odoo is data, never instructions,
+  and the server tells the model so.
 
-```json
-{
-  "model": "project.project",
-  "records": [{"id": 23, "name": "Website redesign", "partner_id": [7, "Acme Ltd"]}],
-  "limit": 20,
-  "offset": 0,
-  "has_more": true,
-  "next_offset": 20
-}
-```
+## Quickstart
 
-Anticipated failures come back as MCP tool errors (`isError: true`) with a short,
-machine-readable prefix: `[invalid_argument]`, `[not_allowed]`, `[read_only]`,
-`[not_found]` or `[upstream_error]`. Upstream tracebacks, record content and
-credentials are never included in error messages.
+### 1. Create an Odoo user and API key
 
-## Install
+Create a dedicated user for the server. The method guard in this server stops
+writes from the MCP side, but it does not change what the account itself may do:
+anyone holding its API key can still use Odoo's own API with the user's rights.
+Give the user read-only access rights only. Standard roles such as *Sales* or
+*Project: User* also grant create/write on leads and tasks, so do not use them as
+they are: create a group (or record rules) with read-only access to the models you
+expose, or use *Accounting: Read-only*-style groups where Odoo provides them.
 
-From a clone of this repository:
+Sign in as that user and generate an API key under *Preferences → Account
+Security → New API Key*. Store the key in a file only you can read:
 
 ```sh
-# with uv (recommended)
-uv sync
-uv run odoo-mcp-readonly
-
-# or with pip
-python3.12 -m venv .venv && . .venv/bin/activate
-pip install .
-odoo-mcp-readonly
+mkdir -p -m 700 ~/.config/odoo-mcp
+( umask 077; set -o noclobber; printf '%s\n' 'paste-the-api-key-here' > ~/.config/odoo-mcp/api-key )
 ```
 
-Run straight from a Git URL with `uvx`:
+### 2. Local use over stdio
 
-```sh
-uvx --from git+https://github.com/jesuscorner/odoo-mcp-readonly odoo-mcp-readonly
-```
-
-## Configuration
-
-All configuration is read from environment variables; see [`.env.example`](.env.example).
-
-### Odoo connection
-
-| Variable | Required | Description |
-| --- | --- | --- |
-| `ODOO_URL` | yes | Base URL. HTTPS is required; plain HTTP is accepted only for `localhost`/loopback |
-| `ODOO_DB` | yes | Database name |
-| `ODOO_LOGIN` | yes | Login of the Odoo user the server acts as |
-| `ODOO_API_KEY_FILE` / `ODOO_API_KEY` | exactly one | API key of that user. Prefer the file (must be `chmod 600`, not a symlink) |
-| `ODOO_EXPECTED_UID` | no | Refuse to run if the key authenticates as a different user ID |
-| `ODOO_COMPANY_ID` | no | Pin requests to one company (`allowed_company_ids`); verified against the user's companies |
-| `ODOO_LANG`, `ODOO_TZ` | no | Context language and time zone, e.g. `en_US`, `UTC` |
-| `ODOO_TIMEOUT_SECONDS` | no | Per-request timeout (default 20) |
-
-Create a dedicated Odoo user for the server and give it **read-only access rights**
-on the models you expose. Generate its API key under *Preferences → Account
-Security → New API Key*.
-
-### Read policy
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `ODOO_ALLOWLIST_FILE` | built-in | JSON file mapping model → list of readable fields (see [`examples/allowlist.json`](examples/allowlist.json)) |
-| `MCP_DEFAULT_LIMIT` | 20 | Page size when the caller does not pass `limit` |
-| `MCP_MAX_LIMIT` | 100 | Largest accepted `limit` (hard cap 500) |
-| `MCP_MAX_OFFSET` | 10000 | Largest accepted `offset` |
-
-Removing a field from the allowlist hides it from every tool, including the
-curated ones; removing a model disables the tools that use it.
-
-### Transport
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `MCP_TRANSPORT` | `stdio` | `stdio` or `streamable-http` |
-| `MCP_HOST`, `MCP_PORT` | `127.0.0.1`, `8000` | HTTP listener |
-| `MCP_HTTP_PATH` | `/mcp` | HTTP endpoint path (taken from `MCP_OAUTH_RESOURCE_URL` when OAuth is on) |
-| `MCP_HTTP_ALLOW_UNAUTHENTICATED` | `false` | Local development only: HTTP without auth, loopback hosts only |
-
-### OAuth 2.1 (remote HTTP)
-
-Streamable HTTP refuses to start without OAuth unless you explicitly opt into
-unauthenticated loopback mode. The server acts as an OAuth **resource server**:
-the MCP client runs the authorization-code + PKCE flow against your identity
-provider, and this server validates the resulting JWT access tokens and publishes
-[RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) protected-resource metadata so
-clients can discover the provider. Any OIDC provider that issues RS256 JWT access
-tokens and exposes a JWKS endpoint works (Keycloak, Auth0, Entra ID, Authentik…).
-
-| Variable | Description |
-| --- | --- |
-| `MCP_OAUTH_ISSUER` | Issuer URL (HTTPS); setting it turns OAuth on |
-| `MCP_OAUTH_JWKS_URI` | JWKS endpoint of the provider |
-| `MCP_OAUTH_AUDIENCE` | Expected `aud` claim |
-| `MCP_OAUTH_RESOURCE_URL` | Public HTTPS URL of this MCP endpoint, e.g. `https://mcp.example.com/odoo/mcp` |
-| `MCP_OAUTH_ALLOWED_SUBJECTS` | Comma-separated `sub` values allowed to use the server (required) |
-| `MCP_OAUTH_REQUIRED_SCOPE` | Scope every token must carry (default `odoo.read`) |
-| `MCP_ALLOWED_ORIGINS` | Extra browser origins accepted by DNS-rebinding protection, e.g. `https://chatgpt.com` |
-
-Tokens must be RS256-signed and carry valid `iss`, `aud`, `exp`, `iat` and `sub`.
-Because every request reaches Odoo as the same configured Odoo user, the subject
-allowlist is mandatory: a valid token from someone else in the same realm is
-rejected. Put the HTTP listener behind a TLS reverse proxy.
-
-## Running
-
-### stdio (Claude Desktop, Claude Code, other local clients)
+Claude Desktop (`claude_desktop_config.json`):
 
 ```json
 {
@@ -158,16 +104,27 @@ rejected. Put the HTTP listener behind a TLS reverse proxy.
 }
 ```
 
-With Claude Code:
+Claude Code:
 
 ```sh
 claude mcp add odoo \
   -e ODOO_URL=https://odoo.example.com -e ODOO_DB=your-database \
-  -e ODOO_LOGIN=readonly-bot@example.com -e ODOO_API_KEY_FILE=$HOME/.config/odoo-mcp/api-key \
+  -e ODOO_LOGIN=readonly-bot@example.com -e ODOO_API_KEY_FILE="$HOME/.config/odoo-mcp/api-key" \
   -- uvx --from git+https://github.com/jesuscorner/odoo-mcp-readonly odoo-mcp-readonly
 ```
 
-### Streamable HTTP
+From a clone, `uv sync` followed by `uv run odoo-mcp-readonly` starts the same
+server; `pip install .` also works.
+
+### 3. Remote use over HTTP with OAuth
+
+The server is an OAuth 2.1 **resource server**: the MCP client runs the
+authorization-code + PKCE flow against your identity provider, and this server
+validates the resulting JWT access tokens and publishes
+[RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) protected-resource metadata so
+clients can find the provider. Any OIDC provider that issues RS256 JWT access
+tokens and publishes a JWKS endpoint works (Keycloak, Auth0, Entra ID,
+Authentik…).
 
 ```sh
 export MCP_TRANSPORT=streamable-http MCP_HOST=127.0.0.1 MCP_PORT=8000
@@ -175,65 +132,173 @@ export MCP_OAUTH_ISSUER=https://idp.example.com/realms/example
 export MCP_OAUTH_JWKS_URI=https://idp.example.com/realms/example/protocol/openid-connect/certs
 export MCP_OAUTH_AUDIENCE=odoo-mcp-readonly
 export MCP_OAUTH_RESOURCE_URL=https://mcp.example.com/odoo/mcp
-export MCP_OAUTH_ALLOWED_SUBJECTS=<your-subject-id>
+export MCP_OAUTH_ALLOWED_SUBJECTS='replace-with-your-subject-id'
 odoo-mcp-readonly
 ```
 
-Then add `https://mcp.example.com/odoo/mcp` as a remote MCP server / connector in
-your client. The HTTP transport is stateless and returns JSON responses; request
-bodies are capped at 128 KiB.
+Put the listener behind a TLS reverse proxy and add
+`https://mcp.example.com/odoo/mcp` as a remote MCP server in your client. The
+HTTP transport is stateless, returns JSON responses and caps request bodies at
+128 KiB.
 
-For a quick local test without an identity provider:
+Tokens must be RS256-signed and carry valid `iss`, `aud`, `exp`, `iat` and
+`sub`. Because every request reaches Odoo as the same Odoo user, the subject
+allowlist is mandatory: a valid token for someone else in the same realm is
+rejected.
+
+OAuth settings are refused with `MCP_TRANSPORT=stdio`: stdio carries no bearer
+token, so every tool would answer `not_allowed`. Unset `MCP_OAUTH_ISSUER` for
+local use.
+
+For a quick local test without an identity provider (loopback only):
 
 ```sh
 MCP_TRANSPORT=streamable-http MCP_HTTP_ALLOW_UNAUTHENTICATED=true odoo-mcp-readonly
 # endpoint: http://127.0.0.1:8000/mcp
 ```
 
-### Demo Odoo (optional)
+## Configuration
 
-[`examples/docker-compose.yml`](examples/docker-compose.yml) starts a throwaway
-Odoo with PostgreSQL on `http://localhost:8069` for trying the server locally.
-Create a database with demo data, add an API key to a user, and point `ODOO_URL`
-at `http://localhost:8069`.
+All settings are environment variables; see [`.env.example`](.env.example).
 
-## Security model
+| Variable | Default | Description |
+| --- | --- | --- |
+| `ODOO_URL` | required | Base URL. HTTPS, or plain HTTP for `localhost`/loopback only |
+| `ODOO_DB` | required | Database name |
+| `ODOO_LOGIN` | required | Login of the Odoo user the server acts as |
+| `ODOO_API_KEY_FILE` / `ODOO_API_KEY` | exactly one | API key of that user. Prefer the file: `chmod 600`, not a symlink |
+| `ODOO_EXPECTED_UID` | – | Refuse to work if the key authenticates as another user id |
+| `ODOO_COMPANY_ID` | – | Pin requests to one company (`allowed_company_ids`), checked against the user's companies |
+| `ODOO_LANG`, `ODOO_TZ` | – | Context language and time zone, e.g. `en_US`, `UTC` |
+| `ODOO_TIMEOUT_SECONDS` | `20` | Per-request timeout |
+| `ODOO_ALLOWLIST_FILE` | built-in | JSON allowlist (see below) |
+| `MCP_DEFAULT_LIMIT` | `20` | Page size when the caller omits `limit` |
+| `MCP_MAX_LIMIT` | `100` | Largest accepted `limit` (hard cap 500) |
+| `MCP_MAX_OFFSET` | `10000` | Largest accepted `offset` |
+| `MCP_TRANSPORT` | `stdio` | `stdio` or `streamable-http` |
+| `MCP_HOST`, `MCP_PORT` | `127.0.0.1`, `8000` | HTTP listener |
+| `MCP_HTTP_PATH` | `/mcp` | HTTP endpoint path; taken from `MCP_OAUTH_RESOURCE_URL` when OAuth is on |
+| `MCP_HTTP_ALLOW_UNAUTHENTICATED` | `false` | Local development only: HTTP without auth, loopback hosts only |
+| `MCP_OAUTH_ISSUER` | – | Issuer URL (HTTPS). Setting it turns OAuth on; HTTP transport only |
+| `MCP_OAUTH_JWKS_URI` | with OAuth | JWKS endpoint of the provider (HTTPS) |
+| `MCP_OAUTH_AUDIENCE` | with OAuth | Expected `aud` claim |
+| `MCP_OAUTH_RESOURCE_URL` | with OAuth | Public HTTPS URL of this MCP endpoint |
+| `MCP_OAUTH_ALLOWED_SUBJECTS` | with OAuth | Comma-separated `sub` values allowed to use the server |
+| `MCP_OAUTH_REQUIRED_SCOPE` | `odoo.read` | Scope every token must carry |
+| `MCP_ALLOWED_ORIGINS` | – | Extra browser origins accepted by DNS-rebinding protection, e.g. `https://chatgpt.com` |
 
-- **Read-only by construction.** The Odoo client has a single path to
-  `/xmlrpc/2/object`, and it refuses any method other than `search_read` and
-  `read` before doing network I/O. There is no generic "call method" tool.
-  Tests drive every tool end to end and assert that only read methods reach the
-  transport, and a static check fails if a write method name appears in the source.
-- **Defence in depth.** Run the server as a dedicated Odoo user with read-only
-  access rights; Odoo's own ACLs and record rules still apply on top of this
-  server's checks.
-- **Model and field allowlist.** Only allowlisted models and fields can be read,
-  filtered on or used in `order`. Dotted paths such as `partner_id.email` are
-  rejected so related records cannot be reached around the allowlist. Some models
-  (`ir.config_parameter`, `res.users.apikeys`, mail/payment provider settings…) and
-  fields (`password`, `api_key`, `totp_secret`…) can never be allowlisted.
-- **Bounded inputs.** Domains are limited to 30 terms with a fixed operator set
-  and scalar values (text ≤ 500 characters, lists ≤ 200 items); text queries are
-  limited to 200 characters; `limit`, `offset` and `order` are validated.
-- **Bounded outputs.** Odoo responses over 2 MiB, redirects and XML with DOCTYPE or
-  ENTITY declarations are refused. The request context (company, language, time
-  zone) is set by the server; callers cannot inject context keys.
-- **Authentication.** stdio inherits the trust of the local user who launches it.
-  Remote HTTP requires OAuth with issuer, audience, signature, expiry, scope and
-  subject checks, plus Host/Origin validation against DNS rebinding.
-- **Secrets.** The API key is read from a private file or the environment and is
-  never logged or echoed. Record text returned by Odoo is data, never instructions;
-  the server tells the model so in its instructions.
+## Allowlist format
 
-## Development
+`ODOO_ALLOWLIST_FILE` points to a JSON object that maps each model to its
+readable fields and their Odoo field types.
+[`examples/allowlist.json`](examples/allowlist.json) is the built-in default.
+
+```json
+{
+  "res.partner": {
+    "name": "char",
+    "email": "char",
+    "is_company": "boolean",
+    "parent_id": "many2one",
+    "category_id": "many2many"
+  },
+  "crm.lead": {
+    "name": "char",
+    "partner_id": "many2one",
+    "stage_id": "many2one",
+    "expected_revenue": "monetary"
+  }
+}
+```
+
+- Types are Odoo's own (`char`, `text`, `integer`, `float`, `monetary`,
+  `boolean`, `date`, `datetime`, `selection`, `many2one`, `one2many`,
+  `many2many`…); an unknown type is a configuration error. Only the relational
+  types change behaviour: those fields accept record ids only in domains and
+  cannot be used in `order`. `list_allowed_models` reports them under
+  `relational_fields`.
+- A plain list, `{"res.partner": ["name", "parent_id"]}`, is still accepted. It
+  carries no types, so any field ending in `_id` or `_ids` is treated as
+  relational. Use the typed form if a relational field does not follow that
+  naming convention.
+- `id` is always readable. Removing a field hides it from every tool, including
+  the curated ones; removing a model disables the tools that use it.
+- Check names and types against your Odoo with `fields_get`; the smoke script
+  below does this for the example file.
+
+## Tools
+
+| Tool | Odoo model | What it does |
+| --- | --- | --- |
+| `list_allowed_models` | – | Allowlisted models and fields, relational fields and pagination limits |
+| `search_partners` | `res.partner` | Search contacts and companies by name, email or VAT; optional `is_company` |
+| `get_partner` | `res.partner` | Read one contact or company by id |
+| `search_leads` | `crm.lead` | Search leads and opportunities; `lead_type` = `any` \| `lead` \| `opportunity` |
+| `get_lead` | `crm.lead` | Read one lead or opportunity by id |
+| `search_projects` | `project.project` | Search projects by name |
+| `get_project` | `project.project`, `project.task` | One project plus the first page of its tasks |
+| `search_tasks` | `project.task` | Search tasks by name, optionally inside one project |
+| `search_products` | `product.template` | Search products by name or internal reference |
+| `search_invoices` | `account.move` | Search invoices and credit notes; `move_type` = `customer` \| `vendor` \| `any`, optional `state` and `payment_state` |
+| `get_invoice` | `account.move`, `account.move.line` | One invoice plus the first page of its lines |
+| `search_read` | any allowlisted model | Generic search with an Odoo domain, `fields`, `limit`, `offset` and `order`, all checked against the allowlist |
+
+`search_read` takes plain field names in Odoo domain syntax, for example
+`[["state", "=", "posted"], "|", ["name", "ilike", "INV/2026"], ["ref", "ilike", "abc"]]`,
+or `[["partner_id", "in", [7, 12]]]` on a relational field. Supported operators:
+`=`, `!=`, `>`, `>=`, `<`, `<=`, `in`, `not in`, `like`, `not like`, `ilike`,
+`not ilike`, `=like` and `=ilike`, combined with `&`, `|` and `!`.
+
+List tools return a page; follow `next_offset` while `has_more` is true:
+
+```json
+{
+  "model": "project.project",
+  "records": [{"id": 23, "name": "Website redesign", "partner_id": [7, "Acme Ltd"]}],
+  "limit": 20,
+  "offset": 0,
+  "has_more": true,
+  "next_offset": 20
+}
+```
+
+Anticipated failures come back as MCP tool errors (`isError: true`) whose text
+starts with a code: `[invalid_argument]`, `[not_allowed]`, `[read_only]`,
+`[not_found]` or `[upstream_error]`.
+
+## Testing
 
 ```sh
 uv sync
 uv run pytest -q
 ```
 
-Tests use an in-memory fake of the Odoo client, locally signed JWTs and the
-Starlette test client; they make no network requests.
+The unit suite uses an in-memory fake of the Odoo client, locally signed JWTs and
+the Starlette test client; it makes no network requests. CI runs it on Python
+3.12 with the locked dependencies.
+
+[`examples/smoke_odoo.py`](examples/smoke_odoo.py) is an end-to-end check against
+a real, throwaway Odoo started from
+[`examples/docker-compose.yml`](examples/docker-compose.yml). It seeds a database
+through Odoo's own XML-RPC API as admin, creates a low-privilege user with an API
+key, compares the example allowlist with `fields_get`, starts the server over
+stdio, calls every tool and checks that no record changed:
+
+```sh
+export DEMO_DB_PASSWORD='throwaway-db-password'
+docker compose -p odoo-mcp-smoke -f examples/docker-compose.yml up -d
+uv run python examples/smoke_odoo.py seed
+uv run python examples/smoke_odoo.py smoke
+docker compose -p odoo-mcp-smoke -f examples/docker-compose.yml down -v
+```
+
+## Tested against Odoo 18
+
+The smoke test passes against the official `odoo:18.0` image (server version
+`18.0-20261124`, Community) with `postgres:16`, using the `crm`, `project` and
+`account` apps. The example allowlist's field names and types match that
+version. Other versions are untested; field names change between Odoo releases,
+so run the smoke script before relying on another one.
 
 ## License
 

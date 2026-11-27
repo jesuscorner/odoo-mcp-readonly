@@ -54,10 +54,33 @@ def test_oauth_config():
     config = load_config({**BASE, **OAUTH, "MCP_TRANSPORT": "streamable-http", "MCP_HOST": "0.0.0.0"})
     assert config.oauth.allowed_subjects == {"sub-1", "sub-2"}
     assert config.http_path == "/odoo/mcp"
-    with pytest.raises(ConfigError):
-        load_config({**BASE, **OAUTH, "MCP_OAUTH_ALLOWED_SUBJECTS": " , "})
-    with pytest.raises(ConfigError):
-        load_config({**BASE, **OAUTH, "MCP_OAUTH_ISSUER": "http://idp.example.com"})
+    http = {**BASE, **OAUTH, "MCP_TRANSPORT": "streamable-http"}
+    with pytest.raises(ConfigError, match="at least one subject"):
+        load_config({**http, "MCP_OAUTH_ALLOWED_SUBJECTS": " , "})
+    with pytest.raises(ConfigError, match="MCP_OAUTH_ISSUER must use HTTPS"):
+        load_config({**http, "MCP_OAUTH_ISSUER": "http://idp.example.com"})
+
+
+def test_jwks_uri_must_use_https():
+    http = {**BASE, **OAUTH, "MCP_TRANSPORT": "streamable-http"}
+    with pytest.raises(ConfigError, match="MCP_OAUTH_JWKS_URI must use HTTPS"):
+        load_config({**http, "MCP_OAUTH_JWKS_URI": "http://idp.example.com/realms/x/certs"})
+    assert load_config(http).oauth.jwks_uri == OAUTH["MCP_OAUTH_JWKS_URI"]
+
+
+@pytest.mark.parametrize("transport", [None, "stdio"])
+def test_oauth_with_stdio_is_rejected(transport):
+    # stdio has no bearer token: OAuth there would make every tool answer not_allowed.
+    env = {**BASE, **OAUTH, **({"MCP_TRANSPORT": transport} if transport else {})}
+    with pytest.raises(ConfigError, match="only to MCP_TRANSPORT=streamable-http"):
+        load_config(env)
+
+
+def test_stdio_with_partial_oauth_explains_stdio_first():
+    # Only the issuer left set: the stdio explanation must win over missing-field errors.
+    env = {**BASE, "MCP_OAUTH_ISSUER": OAUTH["MCP_OAUTH_ISSUER"]}
+    with pytest.raises(ConfigError, match="only to MCP_TRANSPORT=streamable-http"):
+        load_config(env)
 
 
 @pytest.mark.parametrize("name,value", [("MCP_TRANSPORT", "sse"), ("MCP_MAX_LIMIT", "lots"), ("MCP_PORT", "0")])

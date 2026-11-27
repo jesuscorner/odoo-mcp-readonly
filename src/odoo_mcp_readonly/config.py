@@ -104,7 +104,9 @@ def _oauth(env) -> OAuthConfig | None:
     if not issuer:
         return None
     resource = _required(env, "MCP_OAUTH_RESOURCE_URL")
-    for name, value in (("MCP_OAUTH_ISSUER", issuer), ("MCP_OAUTH_RESOURCE_URL", resource)):
+    jwks_uri = _required(env, "MCP_OAUTH_JWKS_URI")
+    for name, value in (("MCP_OAUTH_ISSUER", issuer), ("MCP_OAUTH_RESOURCE_URL", resource),
+                        ("MCP_OAUTH_JWKS_URI", jwks_uri)):
         if not value.startswith("https://"):
             raise ConfigError(f"{name} must use HTTPS")
     subjects = frozenset(s.strip() for s in _required(env, "MCP_OAUTH_ALLOWED_SUBJECTS").split(",") if s.strip())
@@ -113,7 +115,7 @@ def _oauth(env) -> OAuthConfig | None:
     origins = tuple(o.strip() for o in (_get(env, "MCP_ALLOWED_ORIGINS") or "").split(",") if o.strip())
     return OAuthConfig(
         issuer=issuer,
-        jwks_uri=_required(env, "MCP_OAUTH_JWKS_URI"),
+        jwks_uri=jwks_uri,
         audience=_required(env, "MCP_OAUTH_AUDIENCE"),
         resource_url=resource,
         allowed_subjects=subjects,
@@ -127,6 +129,12 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
     transport = _get(env, "MCP_TRANSPORT", "stdio")
     if transport not in TRANSPORTS:
         raise ConfigError(f"MCP_TRANSPORT must be one of {', '.join(TRANSPORTS)}")
+    if transport == "stdio" and _get(env, "MCP_OAUTH_ISSUER"):
+        # stdio carries no bearer token, so every tool would answer not_allowed.
+        raise ConfigError(
+            "MCP_OAUTH_* applies only to MCP_TRANSPORT=streamable-http; stdio has no bearer token. "
+            "Unset MCP_OAUTH_ISSUER for stdio, or set MCP_TRANSPORT=streamable-http"
+        )
     oauth = _oauth(env)
     host = _get(env, "MCP_HOST", "127.0.0.1")
     allow_no_auth = (_get(env, "MCP_HTTP_ALLOW_UNAUTHENTICATED", "") or "").lower() in TRUE

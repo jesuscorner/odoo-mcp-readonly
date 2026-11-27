@@ -150,6 +150,8 @@ def build_server(service: ReadService, oauth: OAuthConfig | None = None, verifie
 
         domain uses Odoo syntax with plain field names, e.g.
         [["state", "=", "posted"], "|", ["name", "ilike", "abc"], ["ref", "ilike", "abc"]].
+        Relational fields (relational_fields in list_allowed_models) accept only
+        '=', '!=', 'in', 'not in' with record ids, e.g. [["partner_id", "in", [7, 12]]].
         Omit fields to read every allowlisted field. order example: "name asc, id desc".
         """
         return await invoke(service.search_read, model, domain, fields, limit, offset, order)
