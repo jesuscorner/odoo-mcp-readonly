@@ -299,7 +299,7 @@ uv sync
 uv run pytest -q
 ```
 
-The unit suite (288 tests) uses an in-memory fake of the Odoo client, canned HTTP
+The unit suite (289 tests) uses an in-memory fake of the Odoo client, canned HTTP
 answers for both Odoo APIs, locally signed JWTs and the Starlette test client; it
 makes no network requests. CI runs it on Python
 3.12 with the locked dependencies.
