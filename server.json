@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jesuscorner/odoo-mcp-readonly",
+  "title": "Odoo (read-only)",
+  "description": "Read-only Odoo access for AI assistants, limited to an allowlist of models and fields.",
+  "version": "0.2.0",
+  "repository": {
+    "url": "https://github.com/jesuscorner/odoo-mcp-readonly",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "odoo-mcp-readonly",
+      "version": "0.2.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {"name": "ODOO_URL", "description": "Base URL of the Odoo instance (HTTPS)", "isRequired": true, "format": "string"},
+        {"name": "ODOO_DB", "description": "Odoo database name", "isRequired": true, "format": "string"},
+        {"name": "ODOO_LOGIN", "description": "Login of a dedicated read-only Odoo user", "isRequired": true, "format": "string"},
+        {"name": "ODOO_API_KEY_FILE", "description": "Path to a chmod 600 file holding that user's API key", "isRequired": true, "format": "filepath"},
+        {"name": "ODOO_ALLOWLIST_FILE", "description": "JSON allowlist of models and fields (built-in default when unset)", "isRequired": false, "format": "filepath"},
+        {"name": "ODOO_API", "description": "auto, json2 (Odoo 19+) or xmlrpc", "isRequired": false, "format": "string", "default": "auto", "choices": ["auto", "json2", "xmlrpc"]}
+      ]
+    }
+  ]
+}

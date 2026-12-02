@@ -23,6 +23,8 @@ creates, modifies or deletes Odoo records.
 
 Extracted from an MCP server used in production.
 
+<!-- mcp-name: io.github.jesuscorner/odoo-mcp-readonly -->
+
 ## Features
 
 - **Twelve read tools**: eleven curated lookups plus a generic `search_read`

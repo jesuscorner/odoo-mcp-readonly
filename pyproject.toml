@@ -9,14 +9,24 @@ authors = [{ name = "Jesús Martínez Marín" }]
 requires-python = ">=3.12"
 keywords = ["mcp", "odoo", "model-context-protocol", "erp", "read-only"]
 classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Operating System :: OS Independent",
+    "Topic :: Office/Business :: Financial :: Accounting",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
 ]
 dependencies = [
     "mcp==2.3.0",
     "pyjwt[crypto]==2.15.1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/jesuscorner/odoo-mcp-readonly"
+Changelog = "https://github.com/jesuscorner/odoo-mcp-readonly/blob/main/CHANGELOG.md"
+Issues = "https://github.com/jesuscorner/odoo-mcp-readonly/issues"
+Security = "https://github.com/jesuscorner/odoo-mcp-readonly/security/policy"
 
 [dependency-groups]
 dev = [
