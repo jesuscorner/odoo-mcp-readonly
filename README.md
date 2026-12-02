@@ -11,7 +11,7 @@ fields. There is no code path that writes.
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab.svg)](pyproject.toml)
 [![Odoo 17 | 18 | 19](https://img.shields.io/badge/Odoo-17%20%7C%2018%20%7C%2019-714b67.svg)](#tested-odoo-versions)
 
-[Quickstart](#quickstart) · [Security model](#security-model) · [Configuration](#configuration) · [Tools](#tools) · [Tested Odoo versions](#tested-odoo-versions)
+[Quickstart](#quickstart) · [Security model](#security-model) · [Configuration](#configuration) · [Tools](#tools) · [Tested Odoo versions](#tested-odoo-versions) · [Comparison](docs/COMPARISON.md)
 
 </div>
 
@@ -24,6 +24,22 @@ creates, modifies or deletes Odoo records.
 Extracted from an MCP server used in production.
 
 <!-- mcp-name: io.github.jesuscorner/odoo-mcp-readonly -->
+
+## Compared with other Odoo MCP servers
+
+Measured against the three most-starred Odoo MCP servers with public code on Odoo
+17, 18 and 19, each in its default configuration, connected as the same Odoo
+user ([full comparison and method](docs/COMPARISON.md)):
+
+| | odoo-mcp-readonly | mcp-server-odoo 0.9.0 | odoo-mcp 1.3.0 | odoo-mcp-pro 4.4.1 |
+| --- | ---: | ---: | ---: | ---: |
+| Tokens of tool definitions | **2,084** | 13,086 | 19,748 | 15,077 |
+| Write attempts that changed data | **no write tool** | 0 of 4 | 1 of 5 | 5 of 5 |
+| Forbidden reads refused (field, filter, related search, users) | **4 of 4** | 0 of 4 | 0 of 4 (1 of 4 with its field ACL) | 0 of 4 |
+| Errors reported to the assistant | 3 of 3 | 3 of 3 | 0 of 3 | 3 of 3 |
+
+The other servers do much more (writes, aggregation, diagnostics); the
+comparison is about reading safely. Rerun it with `bench/compare/run.sh`.
 
 ## Features
 

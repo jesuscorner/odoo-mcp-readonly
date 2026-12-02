@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `docs/COMPARISON.md`: a measured comparison with three other Odoo MCP servers
+  on Odoo 17, 18 and 19, reproducible with `bench/compare/run.sh`.
+
 ## 0.2.0 (2026-12-02)
 
 - **JSON-2 support.** The server now speaks Odoo's JSON-2 external API

@@ -7,3 +7,5 @@ build/
 .env
 *.key
 secrets/
+bench/compare/dist/
+bench/compare/results/raw/

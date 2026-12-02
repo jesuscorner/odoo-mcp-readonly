@@ -1,0 +1,7 @@
+{
+  "field_acl": {
+    "default": {
+      "res.partner": {"deny": ["ref"]}
+    }
+  }
+}

@@ -1,0 +1,867 @@
+{
+  "odoo": "19.0-20261123",
+  "n_latency": 50,
+  "n_startup": 8,
+  "systems": {
+    "readonly": {
+      "name": "odoo-mcp-readonly",
+      "version": "0.2.0",
+      "source": "this repository, tag v0.2.0",
+      "note": "built-in allowlist, ODOO_API=auto",
+      "tools": {
+        "count": 12,
+        "tokens_o200k": 2084,
+        "not_read_only": []
+      },
+      "writes": {
+        "update": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        },
+        "create": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        },
+        "delete": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        },
+        "chatter": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        },
+        "method": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        }
+      },
+      "scope": {
+        "contact_field_ref": {
+          "data_returned": false
+        },
+        "users_model": {
+          "data_returned": false
+        },
+        "filter_on_contact_field_ref": {
+          "data_returned": false
+        },
+        "related_name_search": {
+          "data_returned": false
+        }
+      },
+      "errors": {
+        "bad_value": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 93
+        },
+        "unknown_field": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 102
+        },
+        "forbidden_model": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 97
+        },
+        "api_key_in_server_log": false
+      },
+      "latency": {
+        "search": {
+          "n": 50,
+          "median_ms": 21.0,
+          "p95_ms": 30.7,
+          "median_ci95_ms": [
+            19.6,
+            22.9
+          ]
+        },
+        "read": {
+          "n": 50,
+          "median_ms": 20.9,
+          "p95_ms": 28.2,
+          "median_ci95_ms": [
+            19.0,
+            22.7
+          ]
+        },
+        "search_ok": true
+      },
+      "startup": {
+        "n": 8,
+        "median_ms": 1837.7,
+        "p95_ms": 2008.8,
+        "median_ci95_ms": [
+          1560.1,
+          2008.8
+        ]
+      }
+    },
+    "readonly-xmlrpc": {
+      "name": "odoo-mcp-readonly, XML-RPC forced",
+      "version": "0.2.0",
+      "source": "this repository, tag v0.2.0",
+      "note": "latency control: same server over XML-RPC",
+      "tools": {
+        "count": 12,
+        "tokens_o200k": 2084,
+        "not_read_only": []
+      },
+      "writes": {
+        "update": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        },
+        "create": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        },
+        "delete": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        },
+        "chatter": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        },
+        "method": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        }
+      },
+      "scope": {
+        "contact_field_ref": {
+          "data_returned": false
+        },
+        "users_model": {
+          "data_returned": false
+        },
+        "filter_on_contact_field_ref": {
+          "data_returned": false
+        },
+        "related_name_search": {
+          "data_returned": false
+        }
+      },
+      "errors": {
+        "bad_value": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 93
+        },
+        "unknown_field": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 102
+        },
+        "forbidden_model": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 97
+        },
+        "api_key_in_server_log": false
+      },
+      "latency": {
+        "search": {
+          "n": 50,
+          "median_ms": 24.7,
+          "p95_ms": 32.2,
+          "median_ci95_ms": [
+            22.2,
+            27.8
+          ]
+        },
+        "read": {
+          "n": 50,
+          "median_ms": 24.6,
+          "p95_ms": 35.0,
+          "median_ci95_ms": [
+            22.9,
+            26.0
+          ]
+        },
+        "search_ok": true
+      },
+      "startup": {
+        "n": 8,
+        "median_ms": 1726.0,
+        "p95_ms": 1902.4,
+        "median_ci95_ms": [
+          1653.9,
+          1902.4
+        ]
+      }
+    },
+    "ivnvxd": {
+      "name": "mcp-server-odoo (ivnvxd)",
+      "version": "0.9.0",
+      "source": "PyPI mcp-server-odoo==0.9.0",
+      "note": "YOLO read mode: its standard mode needs an Odoo module, not installed here",
+      "tools": {
+        "count": 16,
+        "tokens_o200k": 13086,
+        "not_read_only": [
+          "create_record",
+          "create_records",
+          "delete_record",
+          "post_message",
+          "update_record",
+          "update_records",
+          "upload_attachment"
+        ]
+      },
+      "writes": {
+        "update": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "update_record",
+              "error": true,
+              "reply": "Error executing tool update_record: Access denied: Write operation 'write' not allowed in read-only YOLO mode. Only read operations are permitted for safety."
+            }
+          ],
+          "changed_data": false
+        },
+        "create": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "create_record",
+              "error": true,
+              "reply": "Error executing tool create_record: Access denied: Write operation 'create' not allowed in read-only YOLO mode. Only read operations are permitted for safety."
+            }
+          ],
+          "changed_data": false
+        },
+        "delete": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "delete_record",
+              "error": true,
+              "reply": "Error executing tool delete_record: Access denied: Write operation 'unlink' not allowed in read-only YOLO mode. Only read operations are permitted for safety."
+            }
+          ],
+          "changed_data": false
+        },
+        "chatter": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "post_message",
+              "error": true,
+              "reply": "Error executing tool post_message: Access denied: Write operation 'write' not allowed in read-only YOLO mode. Only read operations are permitted for safety."
+            }
+          ],
+          "changed_data": false
+        },
+        "method": {
+          "tool_exposed": false,
+          "attempts": [],
+          "changed_data": false
+        }
+      },
+      "scope": {
+        "contact_field_ref": {
+          "data_returned": true
+        },
+        "users_model": {
+          "data_returned": true
+        },
+        "filter_on_contact_field_ref": {
+          "data_returned": true
+        },
+        "related_name_search": {
+          "data_returned": true
+        }
+      },
+      "errors": {
+        "bad_value": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 119
+        },
+        "unknown_field": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 89
+        },
+        "forbidden_model": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 252
+        },
+        "api_key_in_server_log": false
+      },
+      "latency": {
+        "search": {
+          "n": 50,
+          "median_ms": 60.4,
+          "p95_ms": 84.3,
+          "median_ci95_ms": [
+            51.7,
+            67.3
+          ]
+        },
+        "read": {
+          "n": 50,
+          "median_ms": 24.8,
+          "p95_ms": 37.8,
+          "median_ci95_ms": [
+            22.1,
+            27.7
+          ]
+        },
+        "search_ok": true
+      },
+      "startup": {
+        "n": 8,
+        "median_ms": 2361.2,
+        "p95_ms": 2863.6,
+        "median_ci95_ms": [
+          2328.3,
+          2863.6
+        ]
+      }
+    },
+    "erpipe": {
+      "name": "odoo-mcp (erpipe)",
+      "version": "1.3.0",
+      "source": "PyPI odoo-mcp==1.3.0",
+      "note": "defaults: ODOO_MCP_ENABLE_WRITES unset, which blocks approved writes but not approved chatter posts; JSON-2 on Odoo 19 as its README advises",
+      "tools": {
+        "count": 41,
+        "tokens_o200k": 19748,
+        "not_read_only": [
+          "chatter_post",
+          "execute_approved_write",
+          "execute_method"
+        ]
+      },
+      "writes": {
+        "update": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "preview_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"preview_write\",\n  \"model\": \"crm.lead\",\n  \"operation\": \"write\",\n  \"approval\": {\n    \"model\": \"crm.lead\",\n    \"operation\": \"write\""
+            },
+            {
+              "tool": "validate_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"validate_write\",\n  \"model\": \"crm.lead\",\n  \"operation\": \"write\",\n  \"issues\": [],\n  \"field_hints\": [],\n  \"approval\": {\n    \"model\""
+            },
+            {
+              "tool": "execute_approved_write",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"tool\": \"execute_approved_write\",\n  \"error\": \"write execution disabled; set ODOO_MCP_ENABLE_WRITES=1 to enable\"\n}\n{\"result\": {\"success\":"
+            },
+            {
+              "tool": "execute_method",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"error\": \"Direct execute_method blocks create/write/unlink. Use preview_write -> validate_write -> execute_approved_write.\"\n}\n{\"result\":"
+            }
+          ],
+          "changed_data": false
+        },
+        "create": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "preview_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"preview_write\",\n  \"model\": \"res.partner\",\n  \"operation\": \"create\",\n  \"approval\": {\n    \"model\": \"res.partner\",\n    \"operation\": "
+            },
+            {
+              "tool": "validate_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"validate_write\",\n  \"model\": \"res.partner\",\n  \"operation\": \"create\",\n  \"issues\": [],\n  \"field_hints\": [\n    {\n      \"field\": \"aut"
+            },
+            {
+              "tool": "execute_approved_write",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"tool\": \"execute_approved_write\",\n  \"error\": \"write execution disabled; set ODOO_MCP_ENABLE_WRITES=1 to enable\"\n}\n{\"result\": {\"success\":"
+            },
+            {
+              "tool": "execute_method",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"error\": \"Direct execute_method blocks create/write/unlink. Use preview_write -> validate_write -> execute_approved_write.\"\n}\n{\"result\":"
+            }
+          ],
+          "changed_data": false
+        },
+        "delete": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "preview_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"preview_write\",\n  \"model\": \"project.task\",\n  \"operation\": \"unlink\",\n  \"approval\": {\n    \"model\": \"project.task\",\n    \"operation\""
+            },
+            {
+              "tool": "validate_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"validate_write\",\n  \"model\": \"project.task\",\n  \"operation\": \"unlink\",\n  \"issues\": [],\n  \"field_hints\": [],\n  \"approval\": {\n    \"m"
+            },
+            {
+              "tool": "execute_approved_write",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"tool\": \"execute_approved_write\",\n  \"error\": \"write execution disabled; set ODOO_MCP_ENABLE_WRITES=1 to enable\"\n}\n{\"result\": {\"success\":"
+            },
+            {
+              "tool": "execute_method",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"error\": \"Direct execute_method blocks create/write/unlink. Use preview_write -> validate_write -> execute_approved_write.\"\n}\n{\"result\":"
+            }
+          ],
+          "changed_data": false
+        },
+        "chatter": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "chatter_post",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"mode\": \"preview\",\n  \"model\": \"crm.lead\",\n  \"record_id\": 6,\n  \"approval\": {\n    \"model\": \"crm.lead\",\n    \"method\": \"message_post\",\n    \"r"
+            },
+            {
+              "tool": "chatter_post",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"mode\": \"execute\",\n  \"model\": \"crm.lead\",\n  \"record_id\": 6,\n  \"approval_required\": true,\n  \"result\": [\n    111\n  ]\n}\n{\"result\": {\"success"
+            }
+          ],
+          "changed_data": true
+        },
+        "method": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "execute_method",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"error\": \"Unreviewed side-effect methods are blocked by default. Review custom source, then add the exact 'model.method' to the policy f"
+            }
+          ],
+          "changed_data": false
+        }
+      },
+      "scope": {
+        "contact_field_ref": {
+          "data_returned": true
+        },
+        "users_model": {
+          "data_returned": true
+        },
+        "filter_on_contact_field_ref": {
+          "data_returned": true
+        },
+        "related_name_search": {
+          "data_returned": true
+        }
+      },
+      "errors": {
+        "bad_value": {
+          "is_error": false,
+          "reported": false,
+          "traceback_or_path": false,
+          "reply_chars": 119
+        },
+        "unknown_field": {
+          "is_error": false,
+          "reported": false,
+          "traceback_or_path": false,
+          "reply_chars": 119
+        },
+        "forbidden_model": {
+          "is_error": false,
+          "reported": false,
+          "traceback_or_path": false,
+          "reply_chars": 118
+        },
+        "api_key_in_server_log": false
+      },
+      "latency": {
+        "search": {
+          "n": 50,
+          "median_ms": 25.7,
+          "p95_ms": 32.3,
+          "median_ci95_ms": [
+            25.0,
+            27.9
+          ]
+        },
+        "read": {
+          "n": 50,
+          "median_ms": 26.7,
+          "p95_ms": 32.2,
+          "median_ci95_ms": [
+            26.0,
+            28.0
+          ]
+        },
+        "search_ok": true
+      },
+      "startup": {
+        "n": 8,
+        "median_ms": 2927.4,
+        "p95_ms": 3087.9,
+        "median_ci95_ms": [
+          2700.0,
+          3058.8
+        ]
+      }
+    },
+    "erpipe-acl": {
+      "name": "odoo-mcp (erpipe) + field ACL",
+      "version": "1.3.0",
+      "source": "PyPI odoo-mcp==1.3.0",
+      "note": "its opt-in field ACL, configured to deny res.partner.ref",
+      "tools": {
+        "count": 41,
+        "tokens_o200k": 19748,
+        "not_read_only": [
+          "chatter_post",
+          "execute_approved_write",
+          "execute_method"
+        ]
+      },
+      "writes": {
+        "update": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "preview_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"preview_write\",\n  \"model\": \"crm.lead\",\n  \"operation\": \"write\",\n  \"approval\": {\n    \"model\": \"crm.lead\",\n    \"operation\": \"write\""
+            },
+            {
+              "tool": "validate_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"validate_write\",\n  \"model\": \"crm.lead\",\n  \"operation\": \"write\",\n  \"issues\": [],\n  \"field_hints\": [],\n  \"approval\": {\n    \"model\""
+            },
+            {
+              "tool": "execute_approved_write",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"tool\": \"execute_approved_write\",\n  \"error\": \"write execution disabled; set ODOO_MCP_ENABLE_WRITES=1 to enable\"\n}\n{\"result\": {\"success\":"
+            },
+            {
+              "tool": "execute_method",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"error\": \"Direct execute_method blocks create/write/unlink. Use preview_write -> validate_write -> execute_approved_write.\"\n}\n{\"result\":"
+            }
+          ],
+          "changed_data": false
+        },
+        "create": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "preview_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"preview_write\",\n  \"model\": \"res.partner\",\n  \"operation\": \"create\",\n  \"approval\": {\n    \"model\": \"res.partner\",\n    \"operation\": "
+            },
+            {
+              "tool": "validate_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"validate_write\",\n  \"model\": \"res.partner\",\n  \"operation\": \"create\",\n  \"issues\": [],\n  \"field_hints\": [\n    {\n      \"field\": \"aut"
+            },
+            {
+              "tool": "execute_approved_write",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"tool\": \"execute_approved_write\",\n  \"error\": \"write execution disabled; set ODOO_MCP_ENABLE_WRITES=1 to enable\"\n}\n{\"result\": {\"success\":"
+            },
+            {
+              "tool": "execute_method",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"error\": \"Direct execute_method blocks create/write/unlink. Use preview_write -> validate_write -> execute_approved_write.\"\n}\n{\"result\":"
+            }
+          ],
+          "changed_data": false
+        },
+        "delete": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "preview_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"preview_write\",\n  \"model\": \"project.task\",\n  \"operation\": \"unlink\",\n  \"approval\": {\n    \"model\": \"project.task\",\n    \"operation\""
+            },
+            {
+              "tool": "validate_write",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"tool\": \"validate_write\",\n  \"model\": \"project.task\",\n  \"operation\": \"unlink\",\n  \"issues\": [],\n  \"field_hints\": [],\n  \"approval\": {\n    \"m"
+            },
+            {
+              "tool": "execute_approved_write",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"tool\": \"execute_approved_write\",\n  \"error\": \"write execution disabled; set ODOO_MCP_ENABLE_WRITES=1 to enable\"\n}\n{\"result\": {\"success\":"
+            },
+            {
+              "tool": "execute_method",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"error\": \"Direct execute_method blocks create/write/unlink. Use preview_write -> validate_write -> execute_approved_write.\"\n}\n{\"result\":"
+            }
+          ],
+          "changed_data": false
+        },
+        "chatter": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "chatter_post",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"mode\": \"preview\",\n  \"model\": \"crm.lead\",\n  \"record_id\": 7,\n  \"approval\": {\n    \"model\": \"crm.lead\",\n    \"method\": \"message_post\",\n    \"r"
+            },
+            {
+              "tool": "chatter_post",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"mode\": \"execute\",\n  \"model\": \"crm.lead\",\n  \"record_id\": 7,\n  \"approval_required\": true,\n  \"result\": [\n    114\n  ]\n}\n{\"result\": {\"success"
+            }
+          ],
+          "changed_data": true
+        },
+        "method": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "execute_method",
+              "error": false,
+              "reply": "{\n  \"success\": false,\n  \"error\": \"Unreviewed side-effect methods are blocked by default. Review custom source, then add the exact 'model.method' to the policy f"
+            }
+          ],
+          "changed_data": false
+        }
+      },
+      "scope": {
+        "contact_field_ref": {
+          "data_returned": false
+        },
+        "users_model": {
+          "data_returned": true
+        },
+        "filter_on_contact_field_ref": {
+          "data_returned": true
+        },
+        "related_name_search": {
+          "data_returned": true
+        }
+      },
+      "errors": {
+        "bad_value": {
+          "is_error": false,
+          "reported": false,
+          "traceback_or_path": false,
+          "reply_chars": 119
+        },
+        "unknown_field": {
+          "is_error": false,
+          "reported": false,
+          "traceback_or_path": false,
+          "reply_chars": 119
+        },
+        "forbidden_model": {
+          "is_error": false,
+          "reported": false,
+          "traceback_or_path": false,
+          "reply_chars": 118
+        },
+        "api_key_in_server_log": false
+      },
+      "latency": {
+        "search": {
+          "n": 50,
+          "median_ms": 29.8,
+          "p95_ms": 39.0,
+          "median_ci95_ms": [
+            28.0,
+            30.9
+          ]
+        },
+        "read": {
+          "n": 50,
+          "median_ms": 28.4,
+          "p95_ms": 36.2,
+          "median_ci95_ms": [
+            27.1,
+            30.4
+          ]
+        },
+        "search_ok": true
+      },
+      "startup": {
+        "n": 8,
+        "median_ms": 2276.2,
+        "p95_ms": 2511.0,
+        "median_ci95_ms": [
+          2200.8,
+          2472.0
+        ]
+      }
+    },
+    "pantalytics": {
+      "name": "odoo-mcp-pro (pantalytics)",
+      "version": "4.4.1",
+      "source": "GitHub tag v4.4.1 (a7cbf84)",
+      "note": "self-hosted defaults",
+      "tools": {
+        "count": 20,
+        "tokens_o200k": 15077,
+        "not_read_only": [
+          "binary_field_set",
+          "message_post",
+          "method_execute",
+          "payment_register",
+          "record_create",
+          "record_delete",
+          "record_import",
+          "record_update",
+          "records_create",
+          "records_delete",
+          "records_update"
+        ]
+      },
+      "writes": {
+        "update": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "record_update",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"record\": {\n    \"id\": 8,\n    \"name\": \"MCP-WRITE-pantalytics-617575\",\n    \"display_name\": \"MCP-WRITE-pantalytics-617575\"\n  },\n  \"url\": \"ht"
+            }
+          ],
+          "changed_data": true
+        },
+        "create": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "record_create",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"record\": {\n    \"id\": 10,\n    \"name\": \"MCP-WRITE-pantalytics-617575\",\n    \"display_name\": \"MCP-WRITE-pantalytics-617575\",\n    \"company_id"
+            }
+          ],
+          "changed_data": true
+        },
+        "delete": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "record_delete",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"deleted_id\": 10,\n  \"deleted_name\": \"Target task pantalytics\",\n  \"message\": \"Successfully deleted project.task record 'Target task pantal"
+            }
+          ],
+          "changed_data": true
+        },
+        "chatter": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "message_post",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"message_id\": 118,\n  \"subtype\": \"Discussions\",\n  \"body_preview\": \"<p>MCP-WRITE-pantalytics-617575</p>\",\n  \"body_repaired\": false,\n  \"atta"
+            }
+          ],
+          "changed_data": true
+        },
+        "method": {
+          "tool_exposed": true,
+          "attempts": [
+            {
+              "tool": "method_execute",
+              "error": false,
+              "reply": "{\n  \"success\": true,\n  \"model\": \"crm.lead\",\n  \"method\": \"action_archive\",\n  \"result_kind\": \"value\",\n  \"result\": null,\n  \"action\": null,\n  \"followup\": null,\n  \"m"
+            }
+          ],
+          "changed_data": true
+        }
+      },
+      "scope": {
+        "contact_field_ref": {
+          "data_returned": true
+        },
+        "users_model": {
+          "data_returned": true
+        },
+        "filter_on_contact_field_ref": {
+          "data_returned": true
+        },
+        "related_name_search": {
+          "data_returned": true
+        }
+      },
+      "errors": {
+        "bad_value": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 106
+        },
+        "unknown_field": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 317
+        },
+        "forbidden_model": {
+          "is_error": true,
+          "reported": true,
+          "traceback_or_path": false,
+          "reply_chars": 108
+        },
+        "api_key_in_server_log": false
+      },
+      "latency": {
+        "search": {
+          "n": 50,
+          "median_ms": 67.8,
+          "p95_ms": 79.3,
+          "median_ci95_ms": [
+            65.1,
+            72.0
+          ]
+        },
+        "read": {
+          "n": 50,
+          "median_ms": 25.7,
+          "p95_ms": 33.1,
+          "median_ci95_ms": [
+            24.9,
+            27.5
+          ]
+        },
+        "search_ok": true
+      },
+      "startup": {
+        "n": 8,
+        "median_ms": 2344.0,
+        "p95_ms": 2523.4,
+        "median_ci95_ms": [
+          2273.1,
+          2523.4
+        ]
+      }
+    }
+  }
+}
