@@ -6,7 +6,7 @@ projects, tasks, products and invoices, and run a generic `search_read`, all
 limited to an allowlist of models and fields that you control. It has no code
 path that creates, modifies or deletes Odoo records.
 
-Extracted from an MCP server used in production at Dynaptia.
+Extracted from an MCP server used in production.
 
 ## Features
 
