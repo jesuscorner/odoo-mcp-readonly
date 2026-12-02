@@ -1,6 +1,6 @@
 [project]
 name = "odoo-mcp-readonly"
-version = "0.1.0"
+version = "0.2.0"
 description = "Read-only MCP server that lets AI assistants query an Odoo instance through a model/field allowlist."
 readme = "README.md"
 license = "MIT"

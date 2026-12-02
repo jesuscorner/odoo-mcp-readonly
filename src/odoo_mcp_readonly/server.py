@@ -165,7 +165,7 @@ def create_service(config: Config) -> ReadService:
     client = OdooReadClient(
         config.odoo_url, config.odoo_db, config.odoo_login, config.odoo_api_key,
         expected_uid=config.odoo_expected_uid, company_id=config.odoo_company_id,
-        lang=config.odoo_lang, tz=config.odoo_tz, timeout=config.odoo_timeout,
+        lang=config.odoo_lang, tz=config.odoo_tz, timeout=config.odoo_timeout, api=config.odoo_api,
     )
     return ReadService(client, policy)
 

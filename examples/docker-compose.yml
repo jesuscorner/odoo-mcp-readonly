@@ -14,7 +14,7 @@ services:
       - odoo-db:/var/lib/postgresql/data
 
   odoo:
-    image: odoo:18.0
+    image: ${ODOO_IMAGE:-odoo:18.0}
     depends_on:
       - db
     environment:

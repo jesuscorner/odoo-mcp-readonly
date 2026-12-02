@@ -30,8 +30,10 @@ SRC = Path(odoo_mcp_readonly.__file__).parent
 
 
 class RecordingClient(OdooReadClient):
-    def __init__(self):
-        super().__init__("https://odoo.example.com", "db", "bot", "test-key")
+    """Replaces both transports and records every (endpoint, method) that would be sent."""
+
+    def __init__(self, api="xmlrpc"):
+        super().__init__("https://odoo.example.com", "db", "bot", "test-key", api=api)
         self.sent = []
 
     def _rpc(self, endpoint, method, args):
@@ -41,14 +43,28 @@ class RecordingClient(OdooReadClient):
             return 7
         return [{"id": 1, "name": "Example", "move_type": "out_invoice"}]
 
+    def _json2(self, model, method, payload, *, probe=False):
+        self.sent.append(("json2", method))
+        if method == "context_get":
+            return {"uid": 7, "lang": "en_US", "tz": False}
+        return [{"id": 1, "name": "Example", "move_type": "out_invoice", "login": "bot", "company_ids": [1]}]
+
+
+ALLOWED_REQUESTS = {
+    "xmlrpc": {("common", "authenticate"), ("object", "search_read"), ("object", "read")},
+    # context_get is the identity check: it returns the caller's uid, language and time zone.
+    "json2": {("json2", "context_get"), ("json2", "search_read"), ("json2", "read")},
+}
+
 
 def test_read_method_set_is_minimal():
     assert READ_METHODS == {"search_read", "read"}
 
 
+@pytest.mark.parametrize("api", ["xmlrpc", "json2", "auto"])
 @pytest.mark.parametrize("method", WRITE_METHODS)
-def test_client_refuses_write_methods_before_network(method):
-    client = RecordingClient()
+def test_client_refuses_write_methods_before_network(method, api):
+    client = RecordingClient(api)
     with pytest.raises(ReadOnlyViolation):
         client._execute_kw("res.partner", method, [[1]], {})
     assert client.sent == []  # not even authentication happened
@@ -75,9 +91,10 @@ SAMPLE_ARGS = {
 }
 
 
+@pytest.mark.parametrize("api", ["xmlrpc", "json2"])
 @pytest.mark.asyncio
-async def test_every_tool_only_sends_read_methods():
-    client = RecordingClient()
+async def test_every_tool_only_sends_read_methods(api):
+    client = RecordingClient(api)
     server = build_server(ReadService(client, Policy()))
     tools = {t.name for t in await server.list_tools()}
     assert tools == set(SAMPLE_ARGS), "a new tool needs a sample call in this test"
@@ -86,8 +103,8 @@ async def test_every_tool_only_sends_read_methods():
         assert not result.is_error, (name, result.content[0].text)
         json.loads(result.content[0].text)
     assert client.sent, "the tools should have reached the fake transport"
-    for endpoint, method in client.sent:
-        assert (endpoint, method) in {("common", "authenticate"), ("object", "search_read"), ("object", "read")}
+    assert set(client.sent) <= ALLOWED_REQUESTS[api], set(client.sent) - ALLOWED_REQUESTS[api]
+    assert "search_read" in {method for _, method in client.sent}
 
 
 def _source_files():

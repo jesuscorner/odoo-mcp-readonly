@@ -25,6 +25,8 @@ def test_plain_http_only_for_loopback(url):
 
 
 def client(**kwargs):
+    # This file covers the XML-RPC transport; tests/test_json2.py covers JSON-2 and the choice.
+    kwargs.setdefault("api", "xmlrpc")
     return OdooReadClient("https://odoo.example.com", "db", "bot", "private-test-key", **kwargs)
 
 

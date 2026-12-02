@@ -60,7 +60,8 @@ FIELD_TYPES = RELATIONAL_TYPES | frozenset({
 # may cover fields outside the allowlist. They can be read but not filtered on.
 NAME_SEARCH_FIELDS = frozenset({"display_name"})
 
-# XML-RPC integers are 32-bit signed; larger values cannot even be encoded.
+# XML-RPC integers are 32-bit signed; larger values cannot even be encoded there.
+# The same bound applies over JSON-2, so a request behaves the same on both.
 MAX_INT = 2**31 - 1
 MIN_INT = -(2**31)
 

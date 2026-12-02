@@ -1,10 +1,25 @@
+<div align="center">
+
 # odoo-mcp-readonly
 
-A read-only [Model Context Protocol](https://modelcontextprotocol.io) server for
-Odoo. It lets an AI assistant such as Claude look up contacts, CRM leads,
-projects, tasks, products and invoices, and run a generic `search_read`, all
-limited to an allowlist of models and fields that you control. It has no code
-path that creates, modifies or deletes Odoo records.
+**A read-only MCP server for Odoo.**<br>
+An AI assistant can look things up in Odoo through an allowlist of models and
+fields. There is no code path that writes.
+
+[![CI](https://github.com/jesuscorner/odoo-mcp-readonly/actions/workflows/ci.yml/badge.svg)](https://github.com/jesuscorner/odoo-mcp-readonly/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab.svg)](pyproject.toml)
+[![Odoo 17 | 18 | 19](https://img.shields.io/badge/Odoo-17%20%7C%2018%20%7C%2019-714b67.svg)](#tested-odoo-versions)
+
+[Quickstart](#quickstart) · [Security model](#security-model) · [Configuration](#configuration) · [Tools](#tools) · [Tested Odoo versions](#tested-odoo-versions)
+
+</div>
+
+A [Model Context Protocol](https://modelcontextprotocol.io) server that lets an
+AI assistant such as Claude look up contacts, CRM leads, projects, tasks,
+products and invoices in Odoo, and run a generic `search_read`, all limited to
+an allowlist of models and fields that you control. It has no code path that
+creates, modifies or deletes Odoo records.
 
 Extracted from an MCP server used in production.
 
@@ -20,16 +35,25 @@ Extracted from an MCP server used in production.
   size and request timeouts.
 - **Typed errors** the model can act on: `[invalid_argument]`, `[not_allowed]`,
   `[read_only]`, `[not_found]`, `[upstream_error]`.
-- Python 3.12, the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
-  (`mcp==2.3.0`) and Odoo's XML-RPC external API. Nothing to install in Odoo.
+- **Both Odoo external APIs**: JSON-2 on Odoo 19 and later, XML-RPC on earlier
+  versions, chosen automatically. Odoo has scheduled XML-RPC for removal in
+  version 22, so a server that only speaks it stops working there.
+- Python 3.12 and the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
+  (`mcp==2.3.0`). Nothing to install in Odoo.
 
 ## Security model
 
-- **Read-only by construction.** The Odoo client has a single path to
-  `/xmlrpc/2/object` and refuses any method other than `search_read` and `read`
-  before doing network I/O. There is no generic "call method" tool. Tests drive
-  every tool and assert that only read methods reach the transport, and a static
-  check fails if a write method name appears in the package source.
+- **Read-only by construction.** The Odoo client has a single path to model
+  methods, shared by both transports, and it refuses any method other than
+  `search_read` and `read` before doing network I/O. There is no generic "call
+  method" tool. Tests drive every tool over each transport and assert that only
+  read methods are sent, and a static check fails if a write method name appears
+  in the package source. The only other requests are the identity checks:
+  `common.authenticate` over XML-RPC, and `res.users/context_get` over JSON-2,
+  which returns the caller's user id, language and time zone.
+- **The key must belong to the configured login.** Over JSON-2 the API key alone
+  identifies the user, so the server reads that user's login and refuses to work
+  if it is not `ODOO_LOGIN`.
 - **Odoo's own rights still apply.** Run the server as a dedicated Odoo user with
   read-only access rights. Odoo ACLs and record rules apply on top of this
   server's checks.
@@ -52,7 +76,8 @@ Extracted from an MCP server used in production.
   lists up to 200 items). Text queries are limited to 200 characters; `limit`,
   `offset` and `order` are validated.
 - **Bounded outputs.** Odoo responses over 2 MiB, redirects, and XML with DOCTYPE
-  or ENTITY declarations are refused. The request context (company, language,
+  or ENTITY declarations are refused. Odoo's error bodies, which carry exception
+  text and tracebacks, are never read into a reply or a log. The request context (company, language,
   time zone) is set by the server; callers cannot inject context keys.
 - **Authentication.** stdio inherits the trust of the local user who starts it.
   Remote HTTP requires OAuth with issuer, audience, signature, expiry, scope and
@@ -171,6 +196,7 @@ All settings are environment variables; see [`.env.example`](.env.example).
 | `ODOO_COMPANY_ID` | – | Pin requests to one company (`allowed_company_ids`), checked against the user's companies |
 | `ODOO_LANG`, `ODOO_TZ` | – | Context language and time zone, e.g. `en_US`, `UTC` |
 | `ODOO_TIMEOUT_SECONDS` | `20` | Per-request timeout |
+| `ODOO_API` | `auto` | `auto`, `json2` or `xmlrpc`. `auto` asks for JSON-2 and falls back to XML-RPC only when Odoo answers that the route does not exist (Odoo 18 and earlier) |
 | `ODOO_ALLOWLIST_FILE` | built-in | JSON allowlist (see below) |
 | `MCP_DEFAULT_LIMIT` | `20` | Page size when the caller omits `limit` |
 | `MCP_MAX_LIMIT` | `100` | Largest accepted `limit` (hard cap 500) |
@@ -273,14 +299,16 @@ uv sync
 uv run pytest -q
 ```
 
-The unit suite uses an in-memory fake of the Odoo client, locally signed JWTs and
-the Starlette test client; it makes no network requests. CI runs it on Python
+The unit suite (288 tests) uses an in-memory fake of the Odoo client, canned HTTP
+answers for both Odoo APIs, locally signed JWTs and the Starlette test client; it
+makes no network requests. CI runs it on Python
 3.12 with the locked dependencies.
 
 [`examples/smoke_odoo.py`](examples/smoke_odoo.py) is an end-to-end check against
 a real, throwaway Odoo started from
 [`examples/docker-compose.yml`](examples/docker-compose.yml). It seeds a database
-through Odoo's own XML-RPC API as admin, creates a low-privilege user with an API
+through Odoo's own XML-RPC API as admin (the seeding only; the server under test
+uses the API set by `SMOKE_ODOO_API`, `auto` by default), creates a low-privilege user with an API
 key, compares the example allowlist with `fields_get`, starts the server over
 stdio, calls every tool and checks that no record changed:
 
@@ -292,13 +320,31 @@ uv run python examples/smoke_odoo.py smoke
 docker compose -p odoo-mcp-smoke -f examples/docker-compose.yml down -v
 ```
 
-## Tested against Odoo 18
+## Tested Odoo versions
 
-The smoke test passes against the official `odoo:18.0` image (server version
-`18.0-20261124`, Community) with `postgres:16`, using the `crm`, `project` and
-`account` apps. The example allowlist's field names and types match that
-version. Other versions are untested; field names change between Odoo releases,
-so run the smoke script before relying on another one.
+The smoke test passes against the official Docker images, Community edition,
+with `postgres:16` and the `crm`, `project` and `account` apps. Each run makes
+37 checks: every tool, the refusals, the choice of API and that no record
+changed.
+
+| Odoo | Image build | API used by `auto` | Also passes with |
+| --- | --- | --- | --- |
+| 19.0 | `19.0-20261123` | JSON-2 | `ODOO_API=xmlrpc` |
+| 18.0 | `18.0-20261124` | XML-RPC | – |
+| 17.0 | `17.0-20260908` | XML-RPC | – |
+
+On Odoo 17 and 18, `ODOO_API=json2` is refused with a clear error. The example
+allowlist's field names and types match all three versions. Other versions are
+untested; field names change between Odoo releases, so run the smoke script
+before relying on another one:
+
+```sh
+ODOO_IMAGE=odoo:19.0 docker compose -p odoo-mcp-smoke -f examples/docker-compose.yml up -d
+```
+
+Odoo deprecated XML-RPC in version 19 and plans to remove it in version 22
+([external API reference](https://www.odoo.com/documentation/19.0/developer/reference/external_api.html)).
+JSON-2 needs an API key, which this server already requires.
 
 ## License
 

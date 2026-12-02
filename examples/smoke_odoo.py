@@ -4,7 +4,7 @@ Not part of the package and not collected by pytest. It talks to Odoo's own
 XML-RPC API as the admin user to seed data, then launches odoo-mcp-readonly over
 stdio as a dedicated low-privilege user and drives it with the MCP client.
 
-    docker compose -p odoo-mcp-smoke -f examples/docker-compose.yml up -d
+    docker compose -p odoo-mcp-smoke -f examples/docker-compose.yml up -d   # ODOO_IMAGE=odoo:19.0 for another version
     uv run python examples/smoke_odoo.py seed     # create DB, modules, data, bot user
     uv run python examples/smoke_odoo.py smoke    # run the MCP checks
     docker compose -p odoo-mcp-smoke -f examples/docker-compose.yml down -v
@@ -29,6 +29,7 @@ from pathlib import Path
 URL = os.environ.get("SMOKE_ODOO_URL", "http://127.0.0.1:8069")
 DB = os.environ.get("SMOKE_ODOO_DB", "mcpdemo")
 MASTER = os.environ.get("SMOKE_ODOO_MASTER_PASSWORD", "admin")
+API = os.environ.get("SMOKE_ODOO_API", "auto")  # auto, json2 or xmlrpc: passed to the server as ODOO_API
 ADMIN_PASSWORD = "smoke-admin"
 BOT_LOGIN = "mcp-bot"
 BOT_PASSWORD = "smoke-bot-password"
@@ -103,8 +104,11 @@ def seed() -> None:
     )]
     bot = admin("res.users", "search", [["login", "=", BOT_LOGIN]])
     if not bot:
+        # The groups field of res.users was renamed in Odoo 19.
+        user_fields = admin("res.users", "fields_get", [], attributes=["type"])
+        groups_field = "group_ids" if "group_ids" in user_fields else "groups_id"
         admin("res.users", "create", {"name": "MCP read-only bot", "login": BOT_LOGIN,
-                                      "password": BOT_PASSWORD, "groups_id": [(6, 0, groups)]})
+                                      "password": BOT_PASSWORD, groups_field: [(6, 0, groups)]})
     print("seeded:", {m: admin(m, "search_count", []) for m in
                       ("res.partner", "crm.lead", "project.project", "project.task", "account.move")})
     create_api_key()
@@ -114,15 +118,21 @@ def seed() -> None:
 def create_api_key() -> None:
     """Odoo only issues API keys from a session with a fresh identity check, so use odoo shell."""
     code = (
-        "import datetime\n"
+        "import datetime, inspect\n"
         f"user = env['res.users'].search([('login', '=', '{BOT_LOGIN}')])\n"
-        "key = env['res.users.apikeys'].with_user(user)._generate("
-        "None, 'odoo-mcp-readonly smoke', datetime.datetime.now() + datetime.timedelta(days=1))\n"
+        "keys = env['res.users.apikeys'].with_user(user)\n"
+        "args = [None, 'odoo-mcp-readonly smoke']\n"
+        "if len(inspect.signature(keys._generate).parameters) > 2:  # Odoo 18 added an expiry date\n"
+        "    args.append(datetime.datetime.now() + datetime.timedelta(days=1))\n"
+        "key = keys._generate(*args)\n"
         "env.cr.commit()\n"
         "print('APIKEY=' + key)\n"
     )
-    out = subprocess.run(["docker", "exec", "-i", CONTAINER, "odoo", "shell", "-d", DB, *DB_ARGS, "--no-http"],
-                         input=code, capture_output=True, text=True, check=True).stdout
+    done = subprocess.run(["docker", "exec", "-i", CONTAINER, "odoo", "shell", "-d", DB, *DB_ARGS, "--no-http"],
+                          input=code, capture_output=True, text=True)
+    if done.returncode != 0 or "APIKEY=" not in done.stdout:
+        sys.exit("could not create the API key with odoo shell:\n" + done.stderr[-2000:])
+    out = done.stdout
     key = next(line.split("=", 1)[1] for line in out.splitlines() if line.startswith("APIKEY="))
     STATE.mkdir(mode=0o700, exist_ok=True)
     path = STATE / "api-key"
@@ -171,13 +181,13 @@ async def smoke() -> None:
     from mcp.client.stdio import StdioServerParameters
 
     from odoo_mcp_readonly.errors import ReadOnlyViolation
-    from odoo_mcp_readonly.rpc import OdooReadClient
+    from odoo_mcp_readonly.rpc import OdooError, OdooReadClient
 
     admin = Admin()
     before = snapshot(admin)
     key_file = STATE / "api-key"
     env = {"ODOO_URL": URL, "ODOO_DB": DB, "ODOO_LOGIN": BOT_LOGIN, "ODOO_API_KEY_FILE": str(key_file),
-           "ODOO_ALLOWLIST_FILE": str(ALLOWLIST), "MCP_TRANSPORT": "stdio"}
+           "ODOO_ALLOWLIST_FILE": str(ALLOWLIST), "MCP_TRANSPORT": "stdio", "ODOO_API": API}
     command = shutil.which("odoo-mcp-readonly")
     assert command, "run with `uv run` so the odoo-mcp-readonly script is on PATH"
     check.failed = False  # type: ignore[attr-defined]
@@ -259,8 +269,33 @@ async def smoke() -> None:
             result = await client.call_tool(name, {"model": "res.partner", "values": {"name": "x"}})
             check(f"no '{name}' tool", result.is_error, result.content[0].text[:80])
 
+    # Which API the client picks on this Odoo, and that both transports return the same rows.
+    key = key_file.read_text().strip()
+    major = int(proxy("common").version()["server_version"].split(".")[0])
+    has_json2 = major >= 19
+    rows = {}
+    for mode in ("auto", "json2", "xmlrpc"):
+        probe = OdooReadClient(URL, DB, BOT_LOGIN, key, api=mode)
+        try:
+            rows[mode] = probe.search_read("crm.lead", [["partner_id", "=", acme["id"]]],
+                                           ["name", "partner_id", "expected_revenue"], 5, 0, "id asc")
+            expected = "xmlrpc" if mode == "xmlrpc" or not has_json2 else "json2"
+            check(f"api={mode} uses {expected}", probe.transport == expected, probe.transport)
+        except OdooError as error:
+            check("api=json2 is refused cleanly where Odoo has no JSON-2 route",
+                  mode == "json2" and not has_json2 and "JSON-2" in error.message, error.message)
+    check("every transport returns the same records",
+          "auto" in rows and all(r == rows["auto"] for r in rows.values()), sorted(rows))
+    wrong = OdooReadClient(URL, DB, "someone-else", key, api=API)
+    try:
+        wrong.search_read("res.partner", [], ["name"], 1)
+        check("a key that belongs to another login is refused", False)
+    except OdooError as error:
+        check("a key that belongs to another login is refused",
+              wrong.uid is None and error.message == "Unexpected Odoo identity", error.message)
+
     # The client library itself refuses writes before any network I/O, against the real server.
-    rpc = OdooReadClient(URL, DB, BOT_LOGIN, key_file.read_text().strip())
+    rpc = OdooReadClient(URL, DB, BOT_LOGIN, key, api=API)
     try:
         rpc._execute_kw("res.partner", "write", [[acme["id"]], {"name": "pwned"}])
         check("client refuses write", False)
@@ -271,7 +306,7 @@ async def smoke() -> None:
     check("Odoo data unchanged (counts and last write_date per model)", before == after, after)
     if check.failed:  # type: ignore[attr-defined]
         sys.exit(1)
-    print("smoke OK against Odoo", proxy("common").version()["server_version"])
+    print("smoke OK against Odoo", proxy("common").version()["server_version"], f"(ODOO_API={API})")
 
 
 def main() -> None:

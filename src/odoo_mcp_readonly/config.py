@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Mapping
 from urllib.parse import urlsplit
 
-from .rpc import _is_loopback
+from .rpc import API_MODES, _is_loopback
 
 TRANSPORTS = ("stdio", "streamable-http")
 TRUE = frozenset({"1", "true", "yes", "on"})
@@ -40,6 +40,7 @@ class Config:
     odoo_lang: str | None = None
     odoo_tz: str | None = None
     odoo_timeout: float = 20
+    odoo_api: str = "auto"
     allowlist_file: str | None = None
     default_limit: int = 20
     max_limit: int = 100
@@ -149,6 +150,9 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
     if not http_path.startswith("/"):
         raise ConfigError("MCP_HTTP_PATH must start with '/'")
     timeout = _int(env, "ODOO_TIMEOUT_SECONDS", 20)
+    odoo_api = _get(env, "ODOO_API", "auto")
+    if odoo_api not in API_MODES:
+        raise ConfigError(f"ODOO_API must be one of {', '.join(API_MODES)}")
     return Config(
         odoo_url=_required(env, "ODOO_URL"),
         odoo_db=_required(env, "ODOO_DB"),
@@ -159,6 +163,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         odoo_lang=_get(env, "ODOO_LANG"),
         odoo_tz=_get(env, "ODOO_TZ"),
         odoo_timeout=float(timeout),
+        odoo_api=odoo_api,
         allowlist_file=_get(env, "ODOO_ALLOWLIST_FILE"),
         default_limit=_int(env, "MCP_DEFAULT_LIMIT", 20),
         max_limit=_int(env, "MCP_MAX_LIMIT", 100),

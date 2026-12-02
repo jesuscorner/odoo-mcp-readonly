@@ -87,3 +87,11 @@ def test_stdio_with_partial_oauth_explains_stdio_first():
 def test_invalid_values(name, value):
     with pytest.raises(ConfigError):
         load_config({**BASE, name: value})
+
+
+def test_odoo_api_defaults_to_auto_and_is_validated():
+    assert load_config(BASE).odoo_api == "auto"
+    assert load_config({**BASE, "ODOO_API": "json2"}).odoo_api == "json2"
+    assert load_config({**BASE, "ODOO_API": "xmlrpc"}).odoo_api == "xmlrpc"
+    with pytest.raises(ConfigError, match="ODOO_API"):
+        load_config({**BASE, "ODOO_API": "jsonrpc"})
