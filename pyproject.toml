@@ -38,7 +38,7 @@ dev = [
 odoo-mcp-readonly = "odoo_mcp_readonly.server:main"
 
 [build-system]
-requires = ["hatchling==1.27.0"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
